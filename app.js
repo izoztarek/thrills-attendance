@@ -37,7 +37,7 @@ function lateOf(inMs,start,grace){
   return b>grace?Math.round(b):0;
 }
 
-const S={db:null,auth:null,fbUser:null,isAdmin:false,alerts:[],sent:new Set(),cfgErr:'',cfg:null,staff:[],att:[],attFrom:'',dayCache:{},
+const S={db:null,auth:null,fbUser:null,isAdmin:false,alerts:[],sent:new Set(),cfgErr:'',cfg:null,staff:[],swapreqs:[],pub:{},att:[],attFrom:'',dayCache:{},
   loaded:{cfg:false,staff:false,att:false},view:'kiosk',tab:'today',branch:'all',search:'',
   adm:{until:0,keep:false,date:dkey(Date.now()),branch:'all'},rep:{from:'',to:'',branch:'all',recs:null,loading:false},draft:null,today:dkey(Date.now())};
 try{const b=localStorage.getItem('thrills.branch');if(b)S.branch=b}catch(e){}
@@ -110,7 +110,7 @@ const DKI={download:'<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/>',book:'<path 
 const DKA={install:'data-act="install"','ba-open':'data-ba="open"','oa-open':'data-oa="open-order"','aa-open':'data-aa="open"',admin:'data-act="admin-login"'};
 function dk(k,ic,label){return '<button class="dk" '+DKA[k]+'><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+DKI[ic]+'</svg><span>'+label+'</span></button>'}
 
-const SI={att:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',ord:'<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/>',cost:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13"/>',pay:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',acct:'<path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>',cfg:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8v0a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',out:'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>'};
+const SI={att:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',ord:'<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/>',cost:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13"/>',pay:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',acct:'<path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>',cfg:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8v0a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',swap:'<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',rec:'<path d="M9 5h10v16H5V5h2M9 3h6v4H9zM9 12h6M9 16h4"/>',out:'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>'};
 const svgI=(k,n)=>'<svg viewBox="0 0 24 24" width="'+(n||20)+'" height="'+(n||20)+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+SI[k]+'</svg>';
 function adminShell(sec){
   const nav=SECT.map(x=>'<button class="nv" role="tab" data-act="tab" data-t="'+x[2][0]+'" aria-selected="'+(x===sec)+'">'+svgI(x[0])+'<span>'+x[1]+'</span></button>').join('');
@@ -126,7 +126,9 @@ function adminShell(sec){
 const effSh=(sh,k)=>{if(!sh)return sh;const o=sh.days&&sh.days[fromKey(k).getDay()];return o?Object.assign({},sh,{start:o.start||sh.start,hours:o.hours||sh.hours}):sh};
 const shiftAt=(id,k)=>effSh(shiftOf(id),k);
 const hoursOf=rec=>{const sh=rec&&rec.shiftId?shiftAt(rec.shiftId,rec.date):null;return(sh&&sh.hours)||(S.cfg&&S.cfg.shiftHours)||9};
-const swapOf=(st,k)=>(st&&st.swaps&&st.swaps[k])||null;
+const swapOf=(st,k)=>{if(!st)return null;const w=st.swaps&&st.swaps[k];if(w)return w;
+  const r=(S.swapreqs||[]).find(x=>x.status!=='cancelled'&&x.date===k&&(x.aId===st.id||x.bId===st.id));if(!r)return null;
+  return r.aId===st.id?{shift:r.aNew.shift,off:r.aNew.off,with:r.bName,withId:r.bId,req:r.id}:{shift:r.bNew.shift,off:r.bNew.off,with:r.aName,withId:r.aId,req:r.id}};
 const shiftIdOn=(st,k)=>{const w=swapOf(st,k);return w?(w.shift||null):(st.shift||null)};
 const shiftOn=(st,k)=>shiftAt(shiftIdOn(st,k),k);
 const isOffOn=(st,k)=>{const w=swapOf(st,k);return w?!!w.off:st.dayOff===fromKey(k).getDay()};
@@ -139,7 +141,7 @@ function inval(kind){
   if(S.view==='kiosk'){if(kind==='cfg')render();else fillGrid()}
   else if(S.view==='me')render();
   else if(S.view==='admin'){
-    const deps={today:['cfg','staff','att'],report:['cfg','staff'],staff:['cfg','staff'],alerts:['alerts','cfg'],settings:[]}[S.tab]||[];
+    const deps={today:['cfg','staff','att'],report:['cfg','staff'],staff:['cfg','staff'],alerts:['alerts','cfg'],ledger:['swapreqs','pub','staff'],settings:[]}[S.tab]||[];
     if(deps.indexOf(kind)>=0)adminBody();
   }
 }
@@ -165,12 +167,12 @@ function render(){
   const chips=brs.length>1?'<div class="chips" role="group" aria-label="الفرع">'+
     ['all'].concat(brs.map(b=>b.id)).map(id=>'<button class="chip" data-act="chip" data-b="'+esc(id)+'" aria-pressed="'+(S.branch===id)+'">'+(id==='all'?'كل الفروع':esc(brName(id)))+'</button>').join('')+'</div>':'<span></span>';
   setApp(head()+'<div class="bar">'+chips+'<label class="search"><input id="q" class="inp" type="search" placeholder="دوّر على اسمك" autocomplete="off" value="'+esc(S.search)+'"></label></div>'+
-    '<div class="grid" id="grid"></div><div class="dock"><span id="presence" class="muted"></span><nav class="dock-row" aria-label="اختصارات">'+
+    (window.ThrillsX?window.ThrillsX.bestBanner():'')+'<div class="grid" id="grid"></div><div class="dock"><span id="presence" class="muted"></span><nav class="dock-row" aria-label="اختصارات">'+
       (isStandalone()?'':dk('install','download','ثبّت التطبيق'))+dk('ba-open','book','وصفات الباريستا')+dk('oa-open','box','طلب نواقص')+dk('aa-open','check','تقفيل اليوم')+dk('admin','lock','دخول المدير')+'</nav></div>');
   fillGrid();tick();
 }
-const SECT=[['att','الحضور',['today','report','staff','alerts']],['ord','الطلبات',['orders','oset']],['cost','التكلفة والوصفات',['ings','recs','calc']],['pay','المرتبات',['payroll','payset']],['acct','الحسابات',['closes','exps','pnl']],['cfg','الإعدادات',['settings']]];
-const TABN={today:'اليوم',report:'التقارير',staff:'الموظفين',alerts:'التنبيهات',orders:'الطلبات',oset:'الأطعمة',ings:'الخامات',recs:'الوصفات',calc:'حاسبة كوست',payroll:'كشف الشهر',payset:'المرتبات والقواعد',closes:'التقفيلات',exps:'المصروفات',pnl:'ملخص الشهر',settings:'الإعدادات'};
+const SECT=[['att','الحضور',['today','report','staff','ledger','alerts']],['ord','الطلبات',['orders','oset']],['cost','التكلفة والوصفات',['ings','recs','calc']],['pay','المرتبات',['payroll','payset']],['acct','الحسابات',['closes','exps','pnl']],['cfg','الإعدادات',['settings']]];
+const TABN={today:'اليوم',report:'التقارير',staff:'الموظفين',alerts:'التنبيهات',ledger:'السجل',orders:'الطلبات',oset:'الأطعمة',ings:'الخامات',recs:'الوصفات',calc:'حاسبة كوست',payroll:'كشف الشهر',payset:'المرتبات والقواعد',closes:'التقفيلات',exps:'المصروفات',pnl:'ملخص الشهر',settings:'الإعدادات'};
 function head(admin,sub){
   return '<header class="top"><div class="brand"><span class="logo">Thrills</span><span class="sub">'+(sub||(admin?'لوحة المدير':'الحضور والانصراف'))+'</span></div>'+
     (admin?'<button class="btn" data-act="logout">خروج</button>':'<div class="clock"><b id="clk"></b><span id="dt"></span></div>')+'</header>';
@@ -192,7 +194,8 @@ function meRender(){
   const todays=S.att.filter(a=>a.staffId===st.id&&a.date===S.today).sort((a,b)=>a.inAt-b.inAt);
   setApp(head()+'<main class="me"><div class="mehello"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><h2>'+(new Date().getHours()<12?'صباح الخير':'مساء الخير')+' يا '+esc(first)+'</h2><small>'+
     esc([brName(st.branch),isOffOn(st,S.today)&&swapOf(st,S.today)?'إجازة النهارده (تبديل)':(sh?'شيفت '+sh.name+' من '+fmtHM(sh.start)+(swapOf(st,S.today)?' (تبديل)':''):'')].filter(Boolean).join(' · '))+'</small></div></div>'+
-    '<button class="bigbtn'+(o?' out':'')+'" data-act="me-go"><span class="bt">'+(o?'انصرفني':'حضّرني')+'</span><span class="bs" id="me-sub"></span></button>'+
+    (window.ThrillsX?window.ThrillsX.bestBanner():'')+'<button class="bigbtn'+(o?' out':'')+'" data-act="me-go"><span class="bt">'+(o?'انصرفني':'حضّرني')+'</span><span class="bs" id="me-sub"></span></button>'+
+    '<div class="dock-row"><button class="dk" data-xa="swap-me">'+svgI('swap')+'<span>بدّل شيفت</span></button><button class="dk" data-xa="my-rec">'+svgI('rec')+'<span>سجلي</span></button></div>'+
     '<section class="sec"><h3>النهارده</h3>'+(todays.length?todays.map(r=>'<div class="item" style="border:0;padding:4px 0"><span class="num">'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):'لسه')+'</span>'+
       (r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+(r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+'</div>').join(''):'<small>لسه ماسجلتش حضور النهارده.</small>')+'</section>'+
     '<div class="foot"><button class="linkbtn" data-act="me-unbind">مش '+esc(first)+'؟ غيّر الاسم</button><button class="linkbtn" data-act="go-kiosk">شاشة الكاشير</button></div></main>');
@@ -508,7 +511,7 @@ function tabAlerts(){
 
 function adminBody(){
   const el=$('#abody');if(!el)return;
-  el.innerHTML={today:tabToday,report:tabReport,staff:tabStaff,alerts:tabAlerts,settings:tabSettings,orders:()=>window.ThrillsOrders.tabOrders(),oset:()=>window.ThrillsOrders.tabOset(),ings:()=>window.ThrillsCost.tab('ings'),recs:()=>window.ThrillsCost.tab('recs'),calc:()=>window.ThrillsCost.tab('calc'),payroll:()=>window.ThrillsPay.tab('payroll'),payset:()=>window.ThrillsPay.tab('payset'),closes:()=>window.ThrillsAcct.tab('closes'),exps:()=>window.ThrillsAcct.tab('exps'),pnl:()=>window.ThrillsAcct.tab('pnl')}[S.tab]();
+  el.innerHTML={today:tabToday,report:tabReport,staff:tabStaff,alerts:tabAlerts,ledger:()=>window.ThrillsX.tabLedger(),settings:tabSettings,orders:()=>window.ThrillsOrders.tabOrders(),oset:()=>window.ThrillsOrders.tabOset(),ings:()=>window.ThrillsCost.tab('ings'),recs:()=>window.ThrillsCost.tab('recs'),calc:()=>window.ThrillsCost.tab('calc'),payroll:()=>window.ThrillsPay.tab('payroll'),payset:()=>window.ThrillsPay.tab('payset'),closes:()=>window.ThrillsAcct.tab('closes'),exps:()=>window.ThrillsAcct.tab('exps'),pnl:()=>window.ThrillsAcct.tab('pnl')}[S.tab]();
 }
 function branchChips(cur,act){
   const brs=S.cfg.branches||[];if(brs.length<2)return '';
@@ -537,7 +540,7 @@ function tabToday(){
     wait:'<span class="pill">لسه ميعاده ماجاش</span>',off:'<span class="pill">إجازة</span>',future:'<span class="pill">—</span>'}[x.status]);
   return '<div class="ctrl"><button class="btn sm" data-act="d-prev">اليوم اللي قبله</button><label class="f" style="flex:0 1 170px"><input id="adate" class="inp" type="date" value="'+k+'"></label>'+
     '<button class="btn sm" data-act="d-next">اليوم اللي بعده</button>'+(k!==S.today?'<button class="btn sm" data-act="d-today">النهارده</button>':'')+
-    '<button class="btn sm" data-act="swap-open" style="margin-inline-start:auto">تبديل شيفت</button><button class="btn sm pri" data-act="rec-new">+ تسجيل يدوي</button></div>'+
+    '<button class="btn sm" data-act="swap-open" style="margin-inline-start:auto">تبديل شيفت</button><button class="btn sm" data-xa="fin-open">+ بند مالي</button><button class="btn sm pri" data-act="rec-new">+ تسجيل يدوي</button></div>'+
     '<h2 style="font-size:1.3rem">'+esc(fmtDate(k))+'</h2>'+branchChips(S.adm.branch,'a-chip')+
     (function(){const exp=rows.filter(x=>x.status!=='off'&&x.status!=='future').length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
       return '<section class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>نسبة الحضور</b><small class="muted">'+pr+' من '+exp+' موظف متوقع النهارده</small></div></div>'+
@@ -834,7 +837,7 @@ function cfgForm(setup){
     '<div class="err" id="c-err"></div><div class="actions"><button class="btn pri" data-act="cfg-save" id="c-save">'+(setup?'ابدأ':'حفظ الإعدادات')+'</button></div>';
 }
 function setupHTML(){return '<main class="panel"><h2>إعداد أولي</h2><p class="muted" style="margin:0">خطوة واحدة بس. بعدها تضيف الموظفين من لوحة المدير.</p>'+cfgForm(true)+'</main>'}
-function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);return '<h2 style="font-size:1.3rem">الإعدادات</h2>'+cfgForm(false)}
+function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);return cfgForm(false)+(window.ThrillsX?window.ThrillsX.backupBox():'')}
 async function saveCfg(setup){
   const d=S.draft,err=m=>{const e=$('#c-err');if(e)e.textContent=m};
   const branches=d.branches.map(b=>({id:b.id,name:b.name.trim()})).filter(b=>b.name);
@@ -968,12 +971,16 @@ async function boot(){
     if(S.view==='admin'&&S.tab==='settings'&&S.cfg&&$('#abody'))return;
     render()},e=>{S.loaded.cfg=true;S.cfgErr=(e&&e.code==='permission-denied')?'مفيش صلاحية قراءة. لازم تنشر قواعد Firestore (ملف firestore.rules) من خطوات README.':'مفيش اتصال بقاعدة البيانات. اتأكد من النت.';render()});
   S.db.collection('staff').onSnapshot(q=>{S.staff=mapDocs(q);S.loaded.staff=true;inval('staff')},()=>{});
+  S.db.collection('swapreqs').where('date','>=',addDays(dkey(Date.now()),-62)).onSnapshot(q=>{S.swapreqs=mapDocs(q);inval('att');inval('swapreqs')},()=>{});
+  S.db.collection('pub').onSnapshot(q=>{S.pub={};q.docs.forEach(d=>{S.pub[d.id]=d.data()});if(S.view==='kiosk'||S.view==='me')render();else inval('pub')},()=>{});
   subAtt();
+  window.addEventListener('offline',()=>toast('مفيش نت دلوقتي. البصمات هتتسجل على الجهاز وتترفع لوحدها أول ما النت يرجع.'));
+  window.addEventListener('online',()=>toast('النت رجع. بيرفع البصمات اللي كانت مستنية.'));
   setInterval(tick,5000);
   setInterval(sweep,60000);setTimeout(sweep,10000);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
-window.__T={hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
+window.__T={swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
 boot();
 
 

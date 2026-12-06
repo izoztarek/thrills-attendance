@@ -136,6 +136,31 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // تبديل الشيفت: الموظف بيسجّل تبديل بينه وبين زميل (بيتطبّق فوراً)، والمدير بس هو اللي يلغيه أو يمسحه
+    match /swapreqs/{id} {
+      allow read: if true;
+      allow create: if isAdmin() || (
+        request.resource.data.keys().hasOnly(['date','aId','aName','bId','bName','aNew','bNew','status','by','ts'])
+        && request.resource.data.date is string && request.resource.data.date.size() == 10
+        && request.resource.data.aId is string && request.resource.data.bId is string
+        && request.resource.data.aId != request.resource.data.bId
+        && request.resource.data.by == request.resource.data.aId
+        && exists(/databases/$(database)/documents/staff/$(request.resource.data.aId))
+        && exists(/databases/$(database)/documents/staff/$(request.resource.data.bId))
+        && request.resource.data.aName is string && request.resource.data.aName.size() < 80
+        && request.resource.data.bName is string && request.resource.data.bName.size() < 80
+        && request.resource.data.aNew is map && request.resource.data.bNew is map
+        && request.resource.data.status == 'active'
+        && request.resource.data.ts == request.time);
+      allow update, delete: if isAdmin();
+    }
+
+    // سجل الباريستا والموظف المثالي: الكل يقرا، المدير بس يكتب (من غير مرتبات)
+    match /pub/{id} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // المرتبات: كلها للمدير بس (مرتبات، بنود، قواعد، شهور مقفولة)
     match /pay/{id} { allow read, write: if isAdmin(); }
     match /payitems/{id} { allow read, write: if isAdmin(); }

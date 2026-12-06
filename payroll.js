@@ -121,6 +121,7 @@ function refresh(){
     const a=document.activeElement;if(a&&a.closest&&a.closest('#abody')&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))return;
     $('#abody').innerHTML=tabPayroll();
     if(P.openId&&$('#modal .pd'))openDetail(P.openId);
+  }else if(S.tab==='ledger'){t.adminBody()
   }else if(S.tab==='payset'&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#abody')&&/INPUT|SELECT/.test(document.activeElement.tagName))){
     $('#abody').innerHTML=tabSet();
   }
@@ -355,5 +356,28 @@ async function salaryCost(month){
 }
 const isLocked=m=>!!(P.months[m]&&P.months[m].locked);
 
-window.ThrillsPay={salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100}};
+
+const sleepP=ms=>new Promise(r=>setTimeout(r,ms));
+async function ready2(){
+  sub();if(!P.month)P.month=defMonth();
+  for(let i=0;i<50&&!ready();i++)await sleepP(150);
+  return ready();
+}
+/* ملخص الباريستا (من غير مرتبات ولا خصم تأخير بالجنيه) بيتنشر في pub/{id} */
+async function publish(){
+  const t=T(),S=t.S;if(!(await ready2()))return false;
+  await loadRecs();for(let i=0;i<50&&P.recsFor!==P.month;i++)await sleepP(150);
+  const rs=rows().filter(r=>!r.snap||r.lines);const b=S.db.batch();
+  rs.forEach(r=>{
+    const lines=(r.lines||[]).filter(l=>l.k==='bonus'||l.k==='penalty').map(l=>({k:l.k,label:String(l.label||'').slice(0,120),c:l.c,date:l.date||null}));
+    b.set(S.db.doc('pub/'+r.id),{name:r.name,month:P.month,late:(r.cnt&&r.cnt.late)||0,absent:(r.cnt&&r.cnt.absent)||0,leave:(r.cnt&&r.cnt.leave)||0,forgot:(r.cnt&&r.cnt.forgot)||0,
+      present:(r.days||[]).filter(d=>d.status==='present').length,bonus:(r.bonus||0)/100,penalty:Math.abs(r.pen||0)/100,lines,upd:Date.now()});
+  });
+  return t.wr(()=>b.commit());
+}
+function suggest(){
+  return rows().filter(r=>r.cnt&&!r.cnt.late&&!r.cnt.absent&&!r.cnt.forgot&&!r.pen&&(r.days||[]).some(d=>d.status==='present'))
+    .map(r=>({id:r.id,name:r.name,present:(r.days||[]).filter(d=>d.status==='present').length,bonus:(r.bonus||0)/100})).sort((a,b)=>b.present-a.present||b.bonus-a.bonus);
+}
+window.ThrillsPay={ensure:ready2,publish,suggest,month:()=>P.month,items:()=>P.items,defMonth:()=>defMonth(),shiftM,payCfg:()=>P.cfg,addItem,salaryCost,isLocked,tab(name){return name==='payset'?tabSet():tabPayroll()},clear,_t:{compute,DEF,c100}};
 })();

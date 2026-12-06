@@ -1,0 +1,200 @@
+/* Thrills - إضافات: تبديل الشيفت من الموظف، سجل الباريستا والموظف المثالي، تسجيل البنود المالية من الداشبورد، النسخة الاحتياطية. */
+(function(){
+'use strict';
+const T=()=>window.__T;
+const AR='٠١٢٣٤٥٦٧٨٩';
+const num=v=>{const x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[٫,]/g,'.'));return isFinite(x)?x:0};
+const nf=x=>Number(x).toLocaleString('ar-EG-u-nu-latn',{maximumFractionDigits:2});
+const tsMs=v=>v&&v.toMillis?v.toMillis():(typeof v==='number'?v:0);
+const FT={advance:'سلفة',bonus:'مكافأة',penalty:'جزاء',leave:'إجازة بإذن',absent_ok:'غياب بعذر (معفى)',shortage:'عجز كاشير'};
+const SWD=7;                       // الموظف يقدر يبدّل لحد كام يوم قدّام
+const state={fin:null,swap:null};
+
+/* ---------- تبديل الشيفت من الموظف ---------- */
+function swapOpen(meId){
+  const t=T(),{S,esc,openModal,addDays,fmtDate}=t;const me=S.staff.find(x=>x.id===meId);if(!me)return;
+  state.swap={a:meId,d:S.today,b:''};swapDraw();
+}
+function swapDraw(){
+  const t=T(),{S,esc,openModal,addDays,fmtDate}=t,w=state.swap;if(!w)return;
+  const me=S.staff.find(x=>x.id===w.a);if(!me)return;
+  const days=[];for(let i=0;i<=SWD;i++)days.push(addDays(S.today,i));
+  const busy=(st,k)=>!!t.swapOf(st,k);
+  const others=S.staff.filter(s=>s.active!==false&&s.id!==me.id).sort((x,y)=>x.name.localeCompare(y.name,'ar'));
+  const opts='<option value="">اختار زميلك</option>'+others.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===w.b?' selected':'')+(busy(s,w.d)?' disabled':'')+'>'+esc(s.name)+' - '+esc(t.swTxt(s,w.d))+(busy(s,w.d)?' · عليه تبديل':'')+'</option>').join('');
+  const B=S.staff.find(x=>x.id===w.b);
+  const prev=B?'<div class="sec" style="padding:12px"><div><b>إنت</b>: '+esc(t.swTxt(me,w.d))+' ← <b>'+esc(t.swTxt(B,w.d))+'</b></div><div><b>'+esc(B.name)+'</b>: '+esc(t.swTxt(B,w.d))+' ← <b>'+esc(t.swTxt(me,w.d))+'</b></div></div>':'<small>اختار اليوم وزميلك.</small>';
+  const mine=busy(me,w.d);
+  t.openModal('<h2>تبديل شيفت</h2><label class="f">اليوم<select id="xs-d" class="inp">'+days.map(k=>'<option value="'+k+'"'+(k===w.d?' selected':'')+'>'+esc(fmtDate(k))+(k===S.today?' (النهارده)':'')+'</option>').join('')+'</select></label>'+
+    '<label class="f">مع مين؟<select id="xs-b" class="inp">'+opts+'</select></label>'+
+    (mine?'<span class="pill warn">إنت عليك تبديل في اليوم ده</span>':prev)+
+    '<div class="err" id="xs-err"></div><div class="actions"><button class="btn pri" data-xa="swap-go"'+(mine||!B?' disabled':'')+'>تأكيد التبديل</button><button class="btn" data-act="close">رجوع</button></div>'+
+    '<small>التبديل بيتم فوراً لليوم ده بس، والمدير بيتبلّغ باسمك ووقت التبديل.</small>');
+  document.getElementById('xs-d').onchange=e=>{w.d=e.target.value;w.b='';swapDraw()};
+  document.getElementById('xs-b').onchange=e=>{w.b=e.target.value;swapDraw()};
+}
+async function swapGo(){
+  const t=T(),{S,wr,toast,closeModal,push,fmtDate,uid}=t,w=state.swap;if(!w)return;
+  const A=S.staff.find(x=>x.id===w.a),B=S.staff.find(x=>x.id===w.b),k=w.d,err=m=>{const e=document.getElementById('xs-err');if(e)e.textContent=m};
+  if(!A||!B||A.id===B.id)return err('اختار زميلك');
+  if(k<S.today)return err('اليوم ده عدّى');
+  if(t.swapOf(A,k)||t.swapOf(B,k))return err('حد منكم عليه تبديل في اليوم ده');
+  if(S.att.some(r=>r.date===k&&(r.staffId===A.id||r.staffId===B.id)))return err('حد منكم سجّل حضور اليوم ده خلاص');
+  const aNew={shift:t.shiftIdOn(B,k),off:t.isOffOn(B,k)},bNew={shift:t.shiftIdOn(A,k),off:t.isOffOn(A,k)};
+  const ta=t.swTxt(A,k),tb=t.swTxt(B,k);
+  const id=uid('sw'),doc={date:k,aId:A.id,aName:A.name,bId:B.id,bName:B.name,aNew,bNew,status:'active',by:A.id,ts:firebase.firestore.FieldValue.serverTimestamp()};
+  const btn=document.querySelector('[data-xa=swap-go]');if(btn)btn.disabled=true;
+  if(await wr(()=>S.db.doc('swapreqs/'+id).set(doc))){
+    push('🔄 '+A.name+' بدّل شيفته مع '+B.name+' يوم '+fmtDate(k)+'\n'+A.name+': '+ta+' ← '+tb+'\n'+B.name+': '+tb+' ← '+ta,'swap');
+    toast('اتبدّل الشيفت مع '+B.name);closeModal();state.swap=null;t.render();
+  }else if(btn)btn.disabled=false;
+}
+
+/* ---------- سجل الباريستا ---------- */
+function bestBanner(){
+  const S=T().S,b=S.pub&&S.pub._best;if(!b||!b.name)return '';
+  return '<div class="best"><span class="star" aria-hidden="true">★</span><div><b>الموظف المثالي'+(b.label?' · '+T().esc(b.label):'')+'</b><span>'+T().esc(b.name)+(b.note?' — '+T().esc(b.note):'')+'</span></div></div>';
+}
+function myRecord(meId){
+  const t=T(),{S,esc,openModal}=t,st=S.staff.find(x=>x.id===meId);if(!st)return;
+  const p=S.pub&&S.pub[meId],best=S.pub&&S.pub._best&&S.pub._best.staffId===meId;
+  let body;
+  if(!p)body='<div class="empty">لسه مفيش سجل منشور ليك. المدير بينشره كل شهر.</div>';
+  else{
+    const bon=(p.lines||[]).filter(l=>l.k==='bonus'),pen=(p.lines||[]).filter(l=>l.k==='penalty');
+    const row=l=>'<div class="item" style="padding:8px 0"><span>'+esc(String(l.label||'').replace(/^(مكافأة|جزاء)( - )?/,'')||(l.k==='bonus'?'مكافأة':'جزاء'))+'</span><b class="num" style="margin-inline-start:auto;color:var('+(l.k==='bonus'?'--ok':'--bad')+')">'+(l.k==='bonus'?'+':'−')+nf(Math.abs(l.c)/100)+' ج</b></div>';
+    body='<div class="tiles"><div class="stat ok"><b class="num">'+(p.present||0)+'</b><span>يوم حضور</span></div><div class="stat warn"><b class="num">'+(p.late||0)+'</b><span>مرات تأخير</span></div>'+
+      '<div class="stat bad"><b class="num">'+(p.absent||0)+'</b><span>غياب</span></div><div class="stat"><b class="num">'+(p.forgot||0)+'</b><span>نسيان انصراف</span></div></div>'+
+      '<h3>مكافآت ('+nf(p.bonus||0)+' ج)</h3>'+(bon.length?'<div class="list">'+bon.map(row).join('')+'</div>':'<small class="muted">مفيش.</small>')+
+      '<h3>جزاءات ('+nf(p.penalty||0)+' ج)</h3>'+(pen.length?'<div class="list">'+pen.map(row).join('')+'</div>':'<small class="muted">مفيش.</small>');
+  }
+  openModal('<h2>سجلي'+(p?' · '+esc(p.month||''):'')+'</h2>'+(best?'<div class="best"><span class="star">★</span><div><b>مبروك! إنت الموظف المثالي</b></div></div>':'')+body+
+    '<div class="actions"><button class="btn" data-act="close">قفل</button></div>','wide');
+}
+
+/* ---------- تسجيل بنود مالية من الداشبورد (للمدير) ---------- */
+async function finOpen(preStaff){
+  const t=T(),{S,esc,openModal}=t;const P=window.ThrillsPay;if(!P)return;
+  openModal('<div class="empty">بيحمّل...</div>');
+  await P.ensure();
+  state.fin={type:'advance',staff:preStaff||''};finDraw();
+}
+function finDraw(){
+  const t=T(),{S,esc,openModal,dkey}=t,f=state.fin;if(!f)return;
+  const act=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const today=dkey(Date.now());
+  const types=['advance','bonus','penalty','leave','absent_ok','shortage'];
+  const needDate=f.type==='leave'||f.type==='absent_ok'||f.type==='shortage';
+  const needAmt=f.type==='advance'||f.type==='bonus'||f.type==='penalty'||f.type==='shortage';
+  openModal('<h2>تسجيل بند</h2><label class="f">الموظف<select id="fn-st" class="inp"><option value="">اختار موظف</option>'+act.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===f.staff?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>'+
+    '<div class="chips" role="group">'+types.map(k=>'<button class="chip" data-xa="fin-type" data-k="'+k+'" aria-pressed="'+(f.type===k)+'">'+FT[k]+'</button>').join('')+'</div>'+
+    (needAmt?'<label class="f">المبلغ (ج)<input id="fn-amt" class="inp num" type="number" inputmode="decimal" min="0" step="any"></label>':'')+
+    (f.type==='advance'?'<label class="f">يتخصم على كام شهر؟<input id="fn-parts" class="inp num" type="number" min="1" max="12" value="1"></label>':'')+
+    (needDate?'<label class="f">التاريخ<input id="fn-date" class="inp" type="date" value="'+today+'"></label>':'')+
+    (f.type!=='leave'&&f.type!=='absent_ok'?'<label class="f">السبب / ملاحظة<input id="fn-note" class="inp" autocomplete="off"></label>':'')+
+    (f.type==='bonus'||f.type==='penalty'?'<small>السبب بيظهر للموظف في سجله.</small>':'')+
+    '<div class="err" id="fn-err"></div><div class="actions"><button class="btn pri" data-xa="fin-save">حفظ</button><button class="btn" data-act="close">قفل</button></div>'+
+    '<small>الخصم والإضافة بيتحسبوا تلقائي في كشف المرتبات. غياب بدون إذن بيتحسب لوحده من الحضور.</small>');
+  document.getElementById('fn-st').onchange=e=>{f.staff=e.target.value};
+}
+async function finSave(){
+  const t=T(),{S,wr,toast,closeModal}=t,P=window.ThrillsPay,f=state.fin;if(!f||!P)return;
+  const err=m=>{document.getElementById('fn-err').textContent=m},val=id=>{const e=document.getElementById(id);return e?e.value:''};
+  if(!f.staff)return err('اختار الموظف');
+  const base={staffId:f.staff,type:f.type},month=P.defMonth();let ok=true;
+  const amt=num(val('fn-amt')),note=val('fn-note').trim(),d=val('fn-date');
+  if(f.type==='advance'){
+    if(!(amt>0))return err('اكتب المبلغ');
+    const parts=Math.max(1,Math.min(12,Math.round(num(val('fn-parts'))||1))),total=Math.round(amt*100),each=Math.floor(total/parts),rem=total-each*parts;
+    for(let i=0;i<parts&&ok;i++)ok=await P.addItem(Object.assign({},base,{month:P.shiftM(month,i),amount:(each+(i===parts-1?rem:0))/100,note:note+(parts>1?' ('+(i+1)+'/'+parts+')':''),date:null}));
+  }else if(f.type==='bonus'||f.type==='penalty'){
+    if(!(amt>0))return err('اكتب المبلغ');
+    ok=await P.addItem(Object.assign({},base,{month,amount:amt,note,date:null}));
+  }else if(f.type==='shortage'){
+    if(!(amt>0))return err('اكتب المبلغ');if(!d)return err('اختار التاريخ');
+    ok=await P.addItem(Object.assign({},base,{month,amount:amt,note,date:d}));
+  }else{
+    if(!d)return err('اختار التاريخ');
+    ok=await P.addItem(Object.assign({},base,{month:d.slice(0,7),date:d}));
+  }
+  if(ok){toast('اتسجّل');closeModal();state.fin=null;P.publish().catch(()=>{});if(t.S.tab==='ledger')t.adminBody()}
+}
+
+/* ---------- تاب السجل ---------- */
+function tabLedger(){
+  const t=T(),{S,esc,fmtDate,fmtT}=t,P=window.ThrillsPay;
+  if(P&&!P.items().length)P.ensure();
+  const nm=id=>{const s=S.staff.find(x=>x.id===id);return s?s.name:'—'};
+  const reqs=(S.swapreqs||[]).slice().sort((a,b)=>tsMs(b.ts)-tsMs(a.ts)).slice(0,30);
+  const swaps='<section class="sec"><h3>تبديلات الشيفت</h3>'+(reqs.length?'<div class="list">'+reqs.map(r=>
+    '<article class="item"><div class="who" style="flex:1 1 220px"><div><b>'+esc(r.aName)+' ⇄ '+esc(r.bName)+'</b><small>'+esc(fmtDate(r.date))+' · عمله '+esc(r.byName||r.aName)+(tsMs(r.ts)?' · '+esc(fmtDate(t.dkey(tsMs(r.ts))))+' '+esc(fmtT(tsMs(r.ts))):'')+'</small></div></div>'+
+    '<div class="st">'+(r.status==='cancelled'?'<span class="pill">اتلغى</span>':(r.date<S.today?'<span class="pill">تم</span>':'<span class="pill ok">ساري</span><button class="btn sm bad" data-xa="swap-cancel" data-id="'+esc(r.id)+'">إلغاء</button>'))+'</div></article>').join('')+'</div>':'<div class="empty">مفيش تبديلات من الموظفين لسه.</div>')+'</section>';
+  let fin='';
+  if(P){
+    const m=P.month(),its=P.items().slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,40);
+    fin='<section class="sec"><h3>البنود المالية</h3><div class="bar"><small>شهر المرتبات الحالي: '+esc(m||'')+'</small><button class="btn sm pri" data-xa="fin-open">+ تسجيل بند</button></div>'+
+      (its.length?'<div class="list">'+its.map(i=>'<article class="item"><div class="who" style="flex:1 1 200px"><div><b>'+esc(nm(i.staffId))+'</b><small>'+esc(FT[i.type]||i.type)+(i.note?' · '+esc(i.note):'')+(i.date?' · '+esc(i.date):'')+'</small></div></div>'+
+        '<div class="st">'+(i.amount!=null?'<b class="num">'+nf(i.amount)+' ج</b>':'')+'<span class="pill">'+esc(i.month||'')+'</span></div></article>').join('')+'</div>':'<div class="empty">مفيش بنود.</div>')+
+      '<small>التعديل والمسح من تفاصيل الموظف في تبويب المرتبات.</small></section>';
+  }
+  const best=S.pub&&S.pub._best,sg=P&&P.suggest?P.suggest():[];
+  const act=S.staff.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const idl='<section class="sec"><h3>الموظف المثالي وسجل الباريستا</h3>'+(best?'<div class="best"><span class="star">★</span><div><b>الحالي: '+esc(best.name)+'</b><span>'+esc(best.label||'')+(best.note?' — '+esc(best.note):'')+'</span></div></div>':'')+
+    (sg.length?'<small>مرشحين تلقائي (من غير تأخير ولا غياب ولا جزاءات): '+sg.slice(0,5).map(x=>'<b>'+esc(x.name)+'</b>').join('، ')+'</small>':'<small class="muted">لسه مفيش مرشح تلقائي للشهر ده.</small>')+
+    '<div class="row2"><label class="f">الموظف<select id="xb-st" class="inp"><option value="">اختار</option>'+act.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>').join('')+'</select></label>'+
+    '<label class="f">الشهر<input id="xb-lbl" class="inp" value="'+esc(P?P.month():'')+'" autocomplete="off"></label></div>'+
+    '<label class="f">ملاحظة (اختياري)<input id="xb-note" class="inp" autocomplete="off" placeholder="مثلاً: ولا يوم تأخير وعمل ممتاز"></label>'+
+    '<div class="actions"><button class="btn pri" data-xa="best-set">اعتمد الموظف المثالي</button>'+(best?'<button class="btn bad" data-xa="best-clear">شيل</button>':'')+'<button class="btn" data-xa="pub-now">نشر سجل الباريستا</button></div>'+
+    '<small>"نشر سجل الباريستا" بيحدّث شاشة "سجلي" عند الموظفين (حضور وتأخير ومكافآت وجزاءات من غير مرتبات).</small></section>';
+  return '<div class="actions"><button class="btn pri" data-xa="fin-open">+ تسجيل بند مالي</button><button class="btn" data-act="swap-open">تبديل شيفت (مدير)</button></div>'+idl+swaps+fin;
+}
+async function bestSet(){
+  const t=T(),{S,wr,toast}=t,id=document.getElementById('xb-st').value;if(!id)return toast('اختار الموظف');
+  const st=S.staff.find(x=>x.id===id);
+  if(await wr(()=>S.db.doc('pub/_best').set({staffId:id,name:st.name,label:document.getElementById('xb-lbl').value.trim(),note:document.getElementById('xb-note').value.trim(),ts:Date.now()}))){toast('اتعتمد')}
+}
+async function bestClear(){const t=T();if(await t.wr(()=>t.S.db.doc('pub/_best').delete()))t.toast('اتشال')}
+async function swapCancelReq(id){const t=T();if(await t.wr(()=>t.S.db.doc('swapreqs/'+id).update({status:'cancelled'}))){t.toast('اتلغى التبديل');t.adminBody()}}
+
+/* ---------- نسخة احتياطية ---------- */
+const COLS=['config','staff','attendance','alerts','closings','expenses','orders','ingredients','recipes','recipebook','costcfg','pay','payitems','paycfg','paymonths','acfg','swapreqs','pub'];
+function backupBox(){
+  return '<section class="sec"><h3>نسخة احتياطية</h3><small>بتنزّل ملف فيه كل بيانات النظام (الموظفين والحضور والمرتبات والطلبات والتقفيلات...). خد نسخة كل أسبوع واحتفظ بيها بعيد عن الموبايل.</small>'+
+    '<div class="actions"><button class="btn pri" data-xa="backup">نزّل نسخة احتياطية</button></div><div id="bk-st" class="muted"></div></section>';
+}
+async function backup(){
+  const t=T(),{S,toast}=t,st=document.getElementById('bk-st'),btn=document.querySelector('[data-xa=backup]');
+  if(btn)btn.disabled=true;const out={app:'thrills-attendance',exportedAt:new Date().toISOString(),data:{}};
+  const ser=v=>v&&typeof v==='object'?(typeof v.toMillis==='function'?{__ts:v.toMillis()}:Array.isArray(v)?v.map(ser):Object.fromEntries(Object.entries(v).map(([k,x])=>[k,ser(x)]))):v;
+  try{
+    for(let i=0;i<COLS.length;i++){
+      if(st)st.textContent='بيجمّع '+COLS[i]+' ('+(i+1)+'/'+COLS.length+')...';
+      try{const q=await S.db.collection(COLS[i]).get();out.data[COLS[i]]=q.docs.map(d=>({id:d.id,data:ser(d.data())}))}catch(e){out.data[COLS[i]]={error:String(e&&e.code||e)}}
+    }
+    const blob=new Blob([JSON.stringify(out)],{type:'application/json'}),a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download='thrills-backup-'+t.dkey(Date.now())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    if(st)st.textContent='تمام، النسخة اتنزّلت.';toast('اتنزّلت النسخة الاحتياطية');
+  }catch(e){if(st)st.textContent='حصلت مشكلة، جرب تاني.'}
+  if(btn)btn.disabled=false;
+}
+
+/* ---------- أحداث ---------- */
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-xa]');if(!b)return;const a=b.dataset.xa,t=T();if(!t)return;
+  switch(a){
+    case 'swap-me':swapOpen(t.S.me);break;
+    case 'swap-go':await swapGo();break;
+    case 'my-rec':myRecord(t.S.me);break;
+    case 'fin-open':await finOpen();break;
+    case 'fin-type':if(state.fin){const keep=document.getElementById('fn-st');if(keep)state.fin.staff=keep.value;state.fin.type=b.dataset.k;finDraw()}break;
+    case 'fin-save':await finSave();break;
+    case 'best-set':await bestSet();break;
+    case 'best-clear':await bestClear();break;
+    case 'pub-now':{b.disabled=true;const ok=await window.ThrillsPay.publish();t.toast(ok?'اتنشر سجل الباريستا':'مقدرتش أنشر');b.disabled=false;break}
+    case 'swap-cancel':await swapCancelReq(b.dataset.id);break;
+    case 'backup':await backup();break;
+  }
+});
+
+window.ThrillsX={tabLedger,backupBox,bestBanner,myRecord};
+})();
