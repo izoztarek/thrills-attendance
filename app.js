@@ -266,12 +266,36 @@ async function doAction(st){
     if(rem>(S.cfg.earlyTol==null?10:S.cfg.earlyTol))return earlySheet(st,o,rem);
     return finishOut(st,o,null);
   }
-  const inAt=Date.now(),sh=shiftOn(st,dkey(inAt)),start=sh?sh.start:null;
-  const rec={staffId:st.id,name:st.name,branch:devBranch(st),date:dkey(inAt),inAt,outAt:null,shiftId:shiftIdOn(st,dkey(inAt)),shiftStart:start,lateMin:lateOf(inAt,start,S.cfg.grace||0),manual:false,ts:firebase.firestore.FieldValue.serverTimestamp()};
+  const now=Date.now(),own=shiftOn(st,dkey(now)),alt=swapCandidate(st,own,now);
+  if(alt)return swapAsk(st,own,alt);
+  return punchIn(st,own,false);
+}
+/* لو الموظف جاي قريب من شيفت تاني (مش شيفته) نسأله: بتبدّل الشيفت النهارده؟ */
+function swapCandidate(st,own,now){
+  if(!own||isOffOn(st,dkey(now)))return null;
+  const grace=S.cfg.grace||0,offOwn=offsetOf(now,own.start);
+  if(offOwn==null||Math.abs(offOwn)<120)return null;
+  let best=null;
+  (S.cfg.shifts||[]).forEach(x=>{if(x.id===own.id)return;const o=offsetOf(now,x.start);
+    if(o!=null&&o>=-120&&o<=grace&&(best===null||Math.abs(o)<Math.abs(best.o)))best={sh:x,o}});
+  return best?best.sh:null;
+}
+function swapAsk(st,own,alt){
+  const first=st.name.split(' ')[0];
+  openModal('<div class="result"><div class="ic out">'+WAVE+'</div><h2>إنت بتبدّل الشيفت النهارده يا '+esc(first)+'؟</h2>'+
+    '<p>شيفتك <b>'+esc(own.name)+'</b> ('+fmtHM(own.start)+') وإنت جاي دلوقتي قريب من شيفت <b>'+esc(alt.name)+'</b> ('+fmtHM(alt.start)+')</p>'+
+    '<div class="actions" style="justify-content:center"><button class="btn pri" id="sa-yes">أيوا، بدّلت</button><button class="btn" id="sa-no">لأ</button></div></div>');
+  $('#sa-yes').onclick=()=>{closeModal();punchIn(st,alt,true)};
+  $('#sa-no').onclick=()=>{closeModal();punchIn(st,own,false)};
+}
+async function punchIn(st,sh,swapped){
+  const inAt=Date.now(),start=sh?sh.start:null;
+  const rec={staffId:st.id,name:st.name,branch:devBranch(st),date:dkey(inAt),inAt,outAt:null,shiftId:sh?sh.id:null,shiftStart:start,lateMin:lateOf(inAt,start,S.cfg.grace||0),manual:false,ts:firebase.firestore.FieldValue.serverTimestamp()};
   const ref=S.db.doc('attendance/'+st.id+'_'+inAt);
   if(!(await wr(()=>ref.set(rec))))return showResult({kind:'err'});
   showResult({kind:'in',st,rec,undo:()=>ref.delete()});
   afterIn(st,rec);
+  if(swapped&&sh)push('🔄 '+st.name+' بدّل شيفته النهارده لشيفت '+sh.name+' ('+fmtHM(sh.start)+')'+(brName(rec.branch)?' ('+brName(rec.branch)+')':''),'swap');
 }
 function shiftEndOf(o){
   if(!o||!o.shiftStart)return null;const off=offsetOf(o.inAt,o.shiftStart);if(off==null)return null;
@@ -307,11 +331,11 @@ function showResult(r){
   }else{
     const first=r.st.name.split(' ')[0];
     if(r.kind==='in'){
-      const sh=shiftOn(r.st,r.rec.date),late=r.rec.lateMin;
+      const sh=shiftOf(r.rec.shiftId)||shiftOn(r.st,r.rec.date),late=r.rec.lateMin;
       body='<div class="ic">'+CHECK+'</div><h2>'+(new Date().getHours()<12?'صباح الخير':'مساء الخير')+' يا '+esc(first)+'</h2>'+
         '<p>حضورك اتسجل الساعة <b class="num">'+fmtT(r.rec.inAt)+'</b></p>'+
         (late?'<span class="pill warn">متأخر '+fmtDur(late)+'</span>':'<span class="pill ok">في الميعاد</span>')+
-        (sh?'<small>شيفت '+esc(sh.name)+' من '+fmtHM(sh.start)+'</small>':'');
+        (sh?'<small>شيفت '+esc(sh.name)+' من '+fmtHM(sh.start)+(r.rec.shiftId&&r.rec.shiftId!==shiftIdOn(r.st,r.rec.date)?' (بدّلت الشيفت)':'')+'</small>':'');
     }else{
       body='<div class="ic out">'+WAVE+'</div><h2>مع السلامة يا '+esc(first)+'</h2><p>انصرافك اتسجل الساعة <b class="num">'+fmtT(r.outAt)+'</b></p>'+
         '<span class="pill">اشتغلت '+fmtDur((r.outAt-r.rec.inAt)/60000)+'</span>'+(r.early?' <span class="pill warn">انصراف بدري · بلّغت '+esc(r.early.to)+'</span>':'');
@@ -410,7 +434,7 @@ async function claimAlert(id,kind,st,msg){
 }
 function afterIn(st,rec){
   if(!S.cfg||!S.cfg.ntfyTopic)return;
-  const on=S.cfg.alertOn||{},sh=shiftOn(st,rec.date),id=st.id+'_'+rec.inAt,where=brName(rec.branch||st.branch);
+  const on=S.cfg.alertOn||{},sh=shiftOf(rec.shiftId)||shiftOn(st,rec.date),id=st.id+'_'+rec.inAt,where=brName(rec.branch||st.branch);
   const off=sh?offsetOf(rec.inAt,sh.start):null;if(off==null)return;
   const early=S.cfg.earlyMin==null?30:S.cfg.earlyMin;
   if(rec.lateMin>0){if(on.late!==false)claimAlert('late_'+id,'late',st,'⏰ '+st.name+' اتأخر '+fmtDur(rec.lateMin)+(where?' ('+where+')':'')+' - حضر '+fmtT(rec.inAt))}
@@ -497,9 +521,9 @@ function tabToday(){
     '<div class="tiles"><div class="stat ok"><b class="num">'+c.in+'</b><span>جوه دلوقتي</span></div><div class="stat"><b class="num">'+c.done+'</b><span>خلصوا</span></div>'+
     '<div class="stat warn"><b class="num">'+c.late+'</b><span>متأخرين</span></div><div class="stat bad"><b class="num">'+c.absent+'</b><span>غايبين</span></div></div>'+
     '<div class="list">'+(rows.length?rows.map(x=>{
-      const st=x.st,sh=shiftOn(st,k);
+      const st=x.st,rr=x.rs[0],sh=(rr&&shiftOf(rr.shiftId))||shiftOn(st,k),swNote=rr&&rr.shiftId&&rr.shiftId!==shiftIdOn(st,k)?'بدّل الشيفت':'';
       return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><b>'+esc(st.name)+'</b><small>'+
-        esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):'',swapOf(st,k)?'تبديل مع '+swapOf(st,k).with:''].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
+        esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):'',swapOf(st,k)?'تبديل مع '+swapOf(st,k).with:'',swNote].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
         (x.rs.length?x.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):(Date.now()-r.inAt>=OPEN_MAX?'<span class="pill bad">نسي الانصراف</span>':'لسه'))+'</span>'+
           (r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+(r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+
           (r.manual?'<small>(يدوي)</small>':'')+clockFlag(r)+'<button class="btn sm" data-act="rec-edit" data-id="'+esc(r.id)+'">تعديل</button></div>').join(''):
@@ -920,7 +944,7 @@ async function boot(){
   setInterval(sweep,60000);setTimeout(sweep,10000);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
-window.__T={isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
+window.__T={doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
 boot();
 
 
