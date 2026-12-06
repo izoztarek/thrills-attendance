@@ -55,7 +55,7 @@ let toastT;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},3500)}
 function setApp(html){
   const a=document.activeElement,id=a&&a.id,ss=a&&a.selectionStart;
-  $('#app').innerHTML=html;clockUpdate();
+  $('#app').innerHTML=html;document.body.classList.toggle('adm',!!$('#app .shell'));clockUpdate();
   if(id){const n=$('#app #'+CSS.escape(id));if(n){n.focus();try{if(ss!=null)n.setSelectionRange(ss,ss)}catch(e){}}}
 }
 let keyHandler=null,resultT=null;
@@ -110,6 +110,19 @@ const DKI={download:'<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/>',book:'<path 
 const DKA={install:'data-act="install"','ba-open':'data-ba="open"','oa-open':'data-oa="open-order"','aa-open':'data-aa="open"',admin:'data-act="admin-login"'};
 function dk(k,ic,label){return '<button class="dk" '+DKA[k]+'><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+DKI[ic]+'</svg><span>'+label+'</span></button>'}
 
+const SI={att:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',ord:'<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/>',cost:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13"/>',pay:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',acct:'<path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>',cfg:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8v0a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',out:'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>'};
+const svgI=(k,n)=>'<svg viewBox="0 0 24 24" width="'+(n||20)+'" height="'+(n||20)+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+SI[k]+'</svg>';
+function adminShell(sec){
+  const nav=SECT.map(x=>'<button class="nv" role="tab" data-act="tab" data-t="'+x[2][0]+'" aria-selected="'+(x===sec)+'">'+svgI(x[0])+'<span>'+x[1]+'</span></button>').join('');
+  return '<div class="shell"><aside class="side"><div class="side-brand"><span class="logo">Thrills</span><small>لوحة المدير</small></div>'+
+    '<nav class="side-nav" role="tablist" aria-label="الأقسام">'+nav+'</nav>'+
+    '<button class="nv out" data-act="logout">'+svgI('out')+'<span>خروج</span></button></aside>'+
+    '<div class="content"><header class="ph"><div>'+((TABN[S.tab]||sec[1])!==sec[1]?'<small class="muted">'+sec[1]+'</small>':'')+'<h1>'+esc(TABN[S.tab]||sec[1])+'</h1></div>'+
+    '<button class="btn sm ph-out" data-act="logout">'+svgI('out',16)+'<span>خروج</span></button></header>'+
+    (sec[2].length>1?'<div class="chips subtabs" role="tablist">'+sec[2].map(t=>'<button class="chip" data-act="tab" data-t="'+t+'" aria-pressed="'+(S.tab===t)+'">'+TABN[t]+'</button>').join('')+'</div>':'')+
+    '<main class="panel" id="abody"></main></div></div>';
+}
+
 const effSh=(sh,k)=>{if(!sh)return sh;const o=sh.days&&sh.days[fromKey(k).getDay()];return o?Object.assign({},sh,{start:o.start||sh.start,hours:o.hours||sh.hours}):sh};
 const shiftAt=(id,k)=>effSh(shiftOf(id),k);
 const hoursOf=rec=>{const sh=rec&&rec.shiftId?shiftAt(rec.shiftId,rec.date):null;return(sh&&sh.hours)||(S.cfg&&S.cfg.shiftHours)||9};
@@ -143,8 +156,7 @@ function render(){
   if(S.meMode){S.view='me';meRender();return}
   if(S.view==='admin'&&S.isAdmin){
     const sec=SECT.find(x=>x[2].indexOf(S.tab)>=0)||SECT[0];
-    setApp(head(true)+'<nav class="tabs" role="tablist">'+SECT.map(x=>'<button class="tab" role="tab" data-act="tab" data-t="'+x[2][0]+'" aria-selected="'+(x===sec)+'">'+x[1]+'</button>').join('')+'</nav>'+
-      (sec[2].length>1?'<div class="chips subtabs">'+sec[2].map(t=>'<button class="chip" data-act="tab" data-t="'+t+'" aria-pressed="'+(S.tab===t)+'">'+TABN[t]+'</button>').join('')+'</div>':'')+'<main class="panel" id="abody"></main>');
+    setApp(adminShell(sec));
     adminBody();return;
   }
   S.view='kiosk';
@@ -527,8 +539,10 @@ function tabToday(){
     '<button class="btn sm" data-act="d-next">اليوم اللي بعده</button>'+(k!==S.today?'<button class="btn sm" data-act="d-today">النهارده</button>':'')+
     '<button class="btn sm" data-act="swap-open" style="margin-inline-start:auto">تبديل شيفت</button><button class="btn sm pri" data-act="rec-new">+ تسجيل يدوي</button></div>'+
     '<h2 style="font-size:1.3rem">'+esc(fmtDate(k))+'</h2>'+branchChips(S.adm.branch,'a-chip')+
-    '<div class="tiles"><div class="stat ok"><b class="num">'+c.in+'</b><span>جوه دلوقتي</span></div><div class="stat"><b class="num">'+c.done+'</b><span>خلصوا</span></div>'+
-    '<div class="stat warn"><b class="num">'+c.late+'</b><span>متأخرين</span></div><div class="stat bad"><b class="num">'+c.absent+'</b><span>غايبين</span></div></div>'+
+    (function(){const exp=rows.filter(x=>x.status!=='off'&&x.status!=='future').length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
+      return '<section class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>نسبة الحضور</b><small class="muted">'+pr+' من '+exp+' موظف متوقع النهارده</small></div></div>'+
+      '<div class="tiles"><div class="stat ok"><b class="num">'+c.in+'</b><span>جوه دلوقتي</span></div><div class="stat"><b class="num">'+c.done+'</b><span>خلصوا</span></div>'+
+      '<div class="stat warn"><b class="num">'+c.late+'</b><span>متأخرين</span></div><div class="stat bad"><b class="num">'+c.absent+'</b><span>غايبين</span></div></div></section>'})()+
     '<div class="list">'+(rows.length?rows.map(x=>{
       const st=x.st,rr=x.rs[0],sh=(rr&&shiftAt(rr.shiftId,k))||shiftOn(st,k),swNote=rr&&rr.shiftId&&rr.shiftId!==shiftIdOn(st,k)?'بدّل الشيفت':'';
       return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><b>'+esc(st.name)+'</b><small>'+
@@ -625,7 +639,9 @@ function tabReport(){
   else if(R.recs){
     const rows=reportRows();const T={present:0,mins:0,lateN:0,lateM:0,abs:0,forgot:0};
     rows.forEach(r=>{for(const k in T)T[k]+=r.c[k]});
-    table='<div class="scroll"><table class="tbl"><thead><tr><th>الموظف</th><th>الفرع</th><th>أيام الحضور</th><th>ساعات العمل</th><th>مرات التأخير</th><th>دقايق التأخير</th><th>أيام الغياب</th><th>نسي الانصراف</th></tr></thead><tbody>'+
+    const mx=Math.max(1,...rows.map(r=>r.c.mins));
+    const chart=rows.length?'<section class="sec chart"><h3>ساعات العمل لكل موظف</h3>'+rows.slice().sort((a,b)=>b.c.mins-a.c.mins).slice(0,12).map(r=>'<div class="bar-r"><span class="bn">'+esc(r.st.name)+'</span><span class="bt"><i style="width:'+Math.round(r.c.mins/mx*100)+'%"></i></span><span class="bv num">'+fmtDur(r.c.mins)+'</span></div>').join('')+'</section>':'';
+    table=chart+'<div class="scroll"><table class="tbl"><thead><tr><th>الموظف</th><th>الفرع</th><th>أيام الحضور</th><th>ساعات العمل</th><th>مرات التأخير</th><th>دقايق التأخير</th><th>أيام الغياب</th><th>نسي الانصراف</th></tr></thead><tbody>'+
       (rows.length?rows.map(r=>'<tr class="click" data-act="rep-detail" data-id="'+esc(r.st.id)+'"><td><b>'+esc(r.st.name)+'</b></td><td>'+esc(brName(r.st.branch))+'</td><td>'+r.c.present+'</td><td>'+fmtDur(r.c.mins)+'</td><td>'+r.c.lateN+'</td><td>'+Math.round(r.c.lateM)+'</td><td>'+
         (r.c.abs?'<span class="pill bad">'+r.c.abs+'</span>':'0')+'</td><td>'+(r.c.forgot?'<span class="pill warn">'+r.c.forgot+'</span>':'0')+'</td></tr>').join(''):'<tr><td colspan="8" class="muted">مفيش بيانات في الفترة دي.</td></tr>')+
       '</tbody>'+(rows.length?'<tfoot><tr><td>الإجمالي</td><td></td><td>'+T.present+'</td><td>'+fmtDur(T.mins)+'</td><td>'+T.lateN+'</td><td>'+Math.round(T.lateM)+'</td><td>'+T.abs+'</td><td>'+T.forgot+'</td></tr></tfoot>':'')+'</table></div>'+
