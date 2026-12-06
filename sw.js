@@ -1,5 +1,5 @@
 // Service worker: يخلّي التطبيق يفتح حتى لو النت واقع، ويحدّث نفسه لما النت يرجع.
-const V = 'thrills-v7';
+const V = 'thrills-v8';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'orders.js', 'book.js', 'costs.js', 'payroll.js', 'acct.js', 'firebase-config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const CDN = /^(www\.gstatic\.com\/firebasejs\/|fonts\.googleapis\.com\/|fonts\.gstatic\.com\/)/;
 
@@ -16,7 +16,7 @@ self.addEventListener('fetch', e => {
   if (url.origin === location.origin) {
     // الملفات بتاعتنا: النت الأول، والكاش لو النت واقع
     e.respondWith(
-      fetch(req).then(r => { if (r.ok) { const copy = r.clone(); caches.open(V).then(c => c.put(req, copy)); } return r; })
+      fetch(req, { cache: 'reload' }).then(r => { if (r.ok) { const copy = r.clone(); caches.open(V).then(c => c.put(req, copy)); } return r; })
         .catch(() => caches.match(req).then(hit => hit || caches.match('index.html')))
     );
   } else if (CDN.test(url.host + url.pathname)) {
