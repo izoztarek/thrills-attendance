@@ -52,7 +52,7 @@ function compute(st,pay,recs,items,cfg,month,env){
       if(rs.some(r=>r.earlyLeave))row.early=rs.find(r=>r.earlyLeave).earlyLeave;
       if(rs.some(r=>!r.outAt&&(k<env.today||env.now-r.inAt>=env.openMax))){row.forgot=true;forgot.push(k)}
     }else if(k<created){row.status='before'}
-    else if(st.dayOff===env.dow(k)){row.status='off'}
+    else if(env.isOff?env.isOff(st,k):st.dayOff===env.dow(k)){row.status='off'}
     else if(k===env.today){row.status='today'}
     else if(its.some(i=>i.type==='leave'&&i.date===k)){row.status='leave';leaves.push(k)}
     else if(its.some(i=>i.type==='absent_ok'&&i.date===k)){row.status='waived'}
@@ -83,7 +83,7 @@ function compute(st,pay,recs,items,cfg,month,env){
 
 /* ---------- data ---------- */
 function env(){
-  const t=T();return {today:t.dkey(Date.now()),now:Date.now(),openMax:t.OPEN_MAX,shiftHours:Number(t.S.cfg&&t.S.cfg.shiftHours)||9,offsetOf:t.offsetOf,addDays:t.addDays,dkey:t.dkey,dow:k=>t.fromKey(k).getDay()};
+  const t=T();return {today:t.dkey(Date.now()),now:Date.now(),openMax:t.OPEN_MAX,shiftHours:Number(t.S.cfg&&t.S.cfg.shiftHours)||9,offsetOf:t.offsetOf,addDays:t.addDays,dkey:t.dkey,dow:k=>t.fromKey(k).getDay(),isOff:t.isOffOn};
 }
 function sub(){
   const t=T(),S=t.S;const u=S.fbUser&&S.fbUser.uid;if(!S.db||!u||P.uid===u)return;

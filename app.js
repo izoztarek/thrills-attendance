@@ -104,7 +104,12 @@ const openRec=id=>S.att.filter(a=>a.staffId===id&&!a.outAt&&Date.now()-a.inAt<OP
 const lastClosedToday=id=>S.att.filter(a=>a.staffId===id&&a.outAt&&a.date===S.today).sort((a,b)=>b.outAt-a.outAt)[0];
 const brName=id=>{const b=(S.cfg.branches||[]).find(x=>x.id===id);return b?b.name:''};
 const shiftOf=id=>(S.cfg.shifts||[]).find(x=>x.id===id);
-const shiftPassed=st=>{const sh=shiftOf(st.shift);if(!sh)return true;return Date.now()>atTime(S.today,sh.start)+(S.cfg.grace||0)*60000};
+/* تبديل الشيفت: staff.swaps = {'yyyy-mm-dd':{shift,off,with,withId}} بيغلب الشيفت ويوم الإجازة الأساسيين في اليوم ده بس */
+const swapOf=(st,k)=>(st&&st.swaps&&st.swaps[k])||null;
+const shiftIdOn=(st,k)=>{const w=swapOf(st,k);return w?(w.shift||null):(st.shift||null)};
+const shiftOn=(st,k)=>shiftOf(shiftIdOn(st,k));
+const isOffOn=(st,k)=>{const w=swapOf(st,k);return w?!!w.off:st.dayOff===fromKey(k).getDay()};
+const shiftPassed=st=>{const sh=shiftOn(st,S.today);if(!sh)return true;return Date.now()>atTime(S.today,sh.start)+(S.cfg.grace||0)*60000};
 const devBranch=st=>S.branch!=='all'?S.branch:st.branch;
 
 /* ---------- render ---------- */
@@ -162,10 +167,10 @@ function meRender(){
       '<div class="grid" id="melist"></div></main>');
     meFill();return;
   }
-  const o=openRec(st.id),sh=shiftOf(st.shift),first=st.name.split(' ')[0];
+  const o=openRec(st.id),sh=shiftOn(st,S.today),first=st.name.split(' ')[0];
   const todays=S.att.filter(a=>a.staffId===st.id&&a.date===S.today).sort((a,b)=>a.inAt-b.inAt);
   setApp(head()+'<main class="me"><div class="mehello"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><h2>'+(new Date().getHours()<12?'صباح الخير':'مساء الخير')+' يا '+esc(first)+'</h2><small>'+
-    esc([brName(st.branch),sh?'شيفت '+sh.name+' من '+fmtHM(sh.start):''].filter(Boolean).join(' · '))+'</small></div></div>'+
+    esc([brName(st.branch),isOffOn(st,S.today)&&swapOf(st,S.today)?'إجازة النهارده (تبديل)':(sh?'شيفت '+sh.name+' من '+fmtHM(sh.start)+(swapOf(st,S.today)?' (تبديل)':''):'')].filter(Boolean).join(' · '))+'</small></div></div>'+
     '<button class="bigbtn'+(o?' out':'')+'" data-act="me-go"><span class="bt">'+(o?'انصرفني':'حضّرني')+'</span><span class="bs" id="me-sub"></span></button>'+
     '<section class="sec"><h3>النهارده</h3>'+(todays.length?todays.map(r=>'<div class="item" style="border:0;padding:4px 0"><span class="num">'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):'لسه')+'</span>'+
       (r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+(r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+'</div>').join(''):'<small>لسه ماسجلتش حضور النهارده.</small>')+'</section>'+
@@ -261,8 +266,8 @@ async function doAction(st){
     if(rem>(S.cfg.earlyTol==null?10:S.cfg.earlyTol))return earlySheet(st,o,rem);
     return finishOut(st,o,null);
   }
-  const inAt=Date.now(),sh=shiftOf(st.shift),start=sh?sh.start:null;
-  const rec={staffId:st.id,name:st.name,branch:devBranch(st),date:dkey(inAt),inAt,outAt:null,shiftId:st.shift||null,shiftStart:start,lateMin:lateOf(inAt,start,S.cfg.grace||0),manual:false,ts:firebase.firestore.FieldValue.serverTimestamp()};
+  const inAt=Date.now(),sh=shiftOn(st,dkey(inAt)),start=sh?sh.start:null;
+  const rec={staffId:st.id,name:st.name,branch:devBranch(st),date:dkey(inAt),inAt,outAt:null,shiftId:shiftIdOn(st,dkey(inAt)),shiftStart:start,lateMin:lateOf(inAt,start,S.cfg.grace||0),manual:false,ts:firebase.firestore.FieldValue.serverTimestamp()};
   const ref=S.db.doc('attendance/'+st.id+'_'+inAt);
   if(!(await wr(()=>ref.set(rec))))return showResult({kind:'err'});
   showResult({kind:'in',st,rec,undo:()=>ref.delete()});
@@ -302,7 +307,7 @@ function showResult(r){
   }else{
     const first=r.st.name.split(' ')[0];
     if(r.kind==='in'){
-      const sh=shiftOf(r.st.shift),late=r.rec.lateMin;
+      const sh=shiftOn(r.st,r.rec.date),late=r.rec.lateMin;
       body='<div class="ic">'+CHECK+'</div><h2>'+(new Date().getHours()<12?'صباح الخير':'مساء الخير')+' يا '+esc(first)+'</h2>'+
         '<p>حضورك اتسجل الساعة <b class="num">'+fmtT(r.rec.inAt)+'</b></p>'+
         (late?'<span class="pill warn">متأخر '+fmtDur(late)+'</span>':'<span class="pill ok">في الميعاد</span>')+
@@ -405,7 +410,7 @@ async function claimAlert(id,kind,st,msg){
 }
 function afterIn(st,rec){
   if(!S.cfg||!S.cfg.ntfyTopic)return;
-  const on=S.cfg.alertOn||{},sh=shiftOf(st.shift),id=st.id+'_'+rec.inAt,where=brName(rec.branch||st.branch);
+  const on=S.cfg.alertOn||{},sh=shiftOn(st,rec.date),id=st.id+'_'+rec.inAt,where=brName(rec.branch||st.branch);
   const off=sh?offsetOf(rec.inAt,sh.start):null;if(off==null)return;
   const early=S.cfg.earlyMin==null?30:S.cfg.earlyMin;
   if(rec.lateMin>0){if(on.late!==false)claimAlert('late_'+id,'late',st,'⏰ '+st.name+' اتأخر '+fmtDur(rec.lateMin)+(where?' ('+where+')':'')+' - حضر '+fmtT(rec.inAt))}
@@ -417,8 +422,8 @@ function sweep(){
   const absAfter=(S.cfg.absentAfter==null?60:S.cfg.absentAfter)*60000,fg=(S.cfg.forgotHours==null?12:S.cfg.forgotHours)*3600e3;
   S.staff.forEach(st=>{
     if(st.active===false)return;
-    const sh=shiftOf(st.shift),where=brName(st.branch);
-    if(on.absent!==false&&sh&&st.dayOff!==wd){
+    const sh=shiftOn(st,today),where=brName(st.branch);
+    if(on.absent!==false&&sh&&!isOffOn(st,today)){
       const start=atTime(today,sh.start);
       if(now>=start+absAfter&&now<start+14*3600e3&&(st.createdAt||0)<start&&!S.att.some(r=>r.staffId===st.id&&r.inAt>=start-4*3600e3))
         claimAlert('absent_'+st.id+'_'+today,'absent',st,'🚫 '+st.name+' لسه ماحضرش'+(where?' ('+where+')':'')+' - شيفت '+sh.name+' بدأ '+fmtHM(sh.start));
@@ -467,7 +472,7 @@ function branchChips(cur,act){
 function dayStatus(st,rs,k){
   if(rs.length)return rs.some(r=>!r.outAt&&Date.now()-r.inAt<OPEN_MAX)?'in':'done';
   if(k>S.today)return 'future';
-  if(st.dayOff===fromKey(k).getDay())return 'off';
+  if(isOffOn(st,k))return 'off';
   if(k===S.today&&!shiftPassed(st))return 'wait';
   return 'absent';
 }
@@ -487,14 +492,14 @@ function tabToday(){
     wait:'<span class="pill">لسه ميعاده ماجاش</span>',off:'<span class="pill">إجازة</span>',future:'<span class="pill">—</span>'}[x.status]);
   return '<div class="ctrl"><button class="btn sm" data-act="d-prev">اليوم اللي قبله</button><label class="f" style="flex:0 1 170px"><input id="adate" class="inp" type="date" value="'+k+'"></label>'+
     '<button class="btn sm" data-act="d-next">اليوم اللي بعده</button>'+(k!==S.today?'<button class="btn sm" data-act="d-today">النهارده</button>':'')+
-    '<button class="btn sm pri" data-act="rec-new" style="margin-inline-start:auto">+ تسجيل يدوي</button></div>'+
+    '<button class="btn sm" data-act="swap-open" style="margin-inline-start:auto">تبديل شيفت</button><button class="btn sm pri" data-act="rec-new">+ تسجيل يدوي</button></div>'+
     '<h2 style="font-size:1.3rem">'+esc(fmtDate(k))+'</h2>'+branchChips(S.adm.branch,'a-chip')+
     '<div class="tiles"><div class="stat ok"><b class="num">'+c.in+'</b><span>جوه دلوقتي</span></div><div class="stat"><b class="num">'+c.done+'</b><span>خلصوا</span></div>'+
     '<div class="stat warn"><b class="num">'+c.late+'</b><span>متأخرين</span></div><div class="stat bad"><b class="num">'+c.absent+'</b><span>غايبين</span></div></div>'+
     '<div class="list">'+(rows.length?rows.map(x=>{
-      const st=x.st,sh=shiftOf(st.shift);
+      const st=x.st,sh=shiftOn(st,k);
       return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><b>'+esc(st.name)+'</b><small>'+
-        esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):''].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
+        esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):'',swapOf(st,k)?'تبديل مع '+swapOf(st,k).with:''].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
         (x.rs.length?x.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):(Date.now()-r.inAt>=OPEN_MAX?'<span class="pill bad">نسي الانصراف</span>':'لسه'))+'</span>'+
           (r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+(r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+
           (r.manual?'<small>(يدوي)</small>':'')+clockFlag(r)+'<button class="btn sm" data-act="rec-edit" data-id="'+esc(r.id)+'">تعديل</button></div>').join(''):
@@ -523,8 +528,8 @@ function recModal(rec,staffId){
     const sid=isNew?$('#r-st').value:rec.staffId;const s=S.staff.find(x=>x.id===sid)||st;
     if(!s){$('#r-err').textContent='اختار الموظف';return}
     const inAt=atTime(d,ti);let outAt=null;if(to){outAt=atTime(d,to);if(outAt<=inAt)outAt+=864e5}
-    const sh=shiftOf(s.shift),start=sh?sh.start:(rec?rec.shiftStart:null);
-    const data={staffId:sid,name:s.name,branch:rec?rec.branch:s.branch,date:d,inAt,outAt,shiftId:s.shift||null,shiftStart:start||null,lateMin:lateOf(inAt,start,S.cfg.grace||0),manual:true};if(rec&&rec.earlyLeave)data.earlyLeave=rec.earlyLeave;
+    const sh=shiftOn(s,d),start=sh?sh.start:(rec?rec.shiftStart:null);
+    const data={staffId:sid,name:s.name,branch:rec?rec.branch:s.branch,date:d,inAt,outAt,shiftId:shiftIdOn(s,d),shiftStart:start||null,lateMin:lateOf(inAt,start,S.cfg.grace||0),manual:true};if(rec&&rec.earlyLeave)data.earlyLeave=rec.earlyLeave;
     const id=isNew?sid+'_'+inAt:rec.id;
     $('#r-save').disabled=true;
     if(await wr(()=>S.db.doc('attendance/'+id).set(data))){S.dayCache={};closeModal();adminBody();toast('اتحفظ')}else $('#r-save').disabled=false;
@@ -564,7 +569,7 @@ function calc(st,recs,from,to){
       if(rs[0].lateMin>0){o.lateN++;o.lateM+=rs[0].lateMin}}
     else if(k>S.today)status='future';
     else if(k<created)status='before';
-    else if(st.dayOff===fromKey(k).getDay())status='off';
+    else if(isOffOn(st,k))status='off';
     else if(k===S.today&&!shiftPassed(st))status='wait';
     else{status='absent';o.abs++}
     days.push({k,rs,status});k=addDays(k,1);
@@ -654,6 +659,7 @@ function staffModal(id){
     const sid=s?s.id:uid('s');
     const data={name,branch:$('#s-br').value,shift:$('#s-sh').value||null,dayOff:Number($('#s-off').value),active:s?$('#s-act').checked:true,
       pinHash:pin?await hashPin(sid,pin):s.pinHash,createdAt:s?(s.createdAt||Date.now()):Date.now()};
+    if(s&&s.swaps)data.swaps=s.swaps;
     $('#s-save').disabled=true;
     if(await wr(()=>S.db.doc('staff/'+sid).set(data))){closeModal();toast(pin&&s?'اتحفظ. الرقم السري الجديد: '+pin:'اتحفظ')}else $('#s-save').disabled=false;
   };
@@ -684,6 +690,61 @@ function bulkModal(){
     $('#b-copy').onclick=()=>{const t=out.map(o=>o[0]+' : '+o[1]).join('\n');
       (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('اتنسخت')).catch(()=>toast('النسخ مش شغال هنا. انقل الأرقام يدوي'))};
   };
+}
+
+/* shift swap */
+const SW={d:'',a:'',b:''};
+const swTxt=(st,k)=>isOffOn(st,k)?'إجازة':(shiftOn(st,k)?shiftOn(st,k).name+' '+fmtHM(shiftOn(st,k).start):'من غير شيفت');
+function swapPairs(){
+  const seen={},out=[];
+  S.staff.forEach(s=>Object.keys(s.swaps||{}).forEach(k=>{
+    if(k<S.today)return;const w=s.swaps[k],id=k+'|'+[s.id,w.withId].sort().join('|');
+    if(seen[id])return;seen[id]=1;out.push({k,a:s.id,b:w.withId,an:s.name,bn:w.with})}));
+  return out.sort((x,y)=>x.k<y.k?-1:1);
+}
+function swapModal(keep){
+  if(!keep){SW.d=S.adm.date<S.today?S.today:S.adm.date;SW.a='';SW.b=''}
+  const act=S.staff.filter(s=>s.active!==false).sort((x,y)=>x.name.localeCompare(y.name,'ar'));
+  const opts=sel=>'<option value="">اختار موظف</option>'+act.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===sel?' selected':'')+(swapOf(s,SW.d)?' disabled':'')+'>'+esc(s.name)+(brName(s.branch)?' ('+esc(brName(s.branch))+')':'')+' - '+esc(swTxt(s,SW.d))+(swapOf(s,SW.d)?' · متبدّل':'')+'</option>').join('');
+  const pairs=swapPairs();
+  openModal('<h2>تبديل شيفت</h2><label class="f">اليوم<input id="sw-d" class="inp" type="date" min="'+S.today+'" value="'+esc(SW.d)+'"></label>'+
+    '<label class="f">الموظف الأول<select id="sw-a" class="inp">'+opts(SW.a)+'</select></label>'+
+    '<label class="f">الموظف التاني<select id="sw-b" class="inp">'+opts(SW.b)+'</select></label>'+
+    '<div id="sw-prev">'+swapPreview()+'</div><div class="err" id="sw-err"></div>'+
+    '<div class="actions"><button class="btn pri" data-act="swap-go" id="sw-go">بدّل</button><button class="btn" data-act="close">قفل</button></div>'+
+    '<small>التبديل لليوم ده بس. جدول الموظف الأساسي (الشيفت ويوم الإجازة) مش بيتغيّر.</small>'+
+    (pairs.length?'<h3>تبديلات جاية</h3><div class="list">'+pairs.map(p=>'<div class="item"><div class="who" style="flex:1 1 160px"><div><b>'+esc(p.an)+' ⇄ '+esc(p.bn)+'</b><br><small>'+esc(fmtDate(p.k))+'</small></div></div>'+
+      '<button class="btn sm bad" data-act="swap-cancel" data-d="'+p.k+'" data-a="'+esc(p.a)+'" data-b="'+esc(p.b)+'">إلغاء</button></div>').join('')+'</div>':''));
+  const m=$('#modal');
+  $('#sw-d').onchange=e=>{if(e.target.value&&e.target.value>=S.today){SW.d=e.target.value;SW.a=SW.b='';swapModal(true)}};
+  $('#sw-a').onchange=e=>{SW.a=e.target.value;$('#sw-prev').innerHTML=swapPreview()};
+  $('#sw-b').onchange=e=>{SW.b=e.target.value;$('#sw-prev').innerHTML=swapPreview()};
+}
+function swapPreview(){
+  const A=S.staff.find(x=>x.id===SW.a),B=S.staff.find(x=>x.id===SW.b);
+  if(!A||!B)return '<small>اختار الموظفين والتاريخ.</small>';
+  if(A.id===B.id)return '<span class="pill bad">اختار موظفين مختلفين</span>';
+  return '<div class="sec" style="padding:12px"><div><b>'+esc(A.name)+'</b>: '+esc(swTxt(A,SW.d))+' ← <b>'+esc(swTxt(B,SW.d))+'</b></div><div><b>'+esc(B.name)+'</b>: '+esc(swTxt(B,SW.d))+' ← <b>'+esc(swTxt(A,SW.d))+'</b></div></div>';
+}
+async function swapGo(){
+  const A=S.staff.find(x=>x.id===SW.a),B=S.staff.find(x=>x.id===SW.b),k=SW.d,err=$('#sw-err');
+  if(!A||!B||A.id===B.id){err.textContent='اختار موظفين مختلفين';return}
+  if(!k||k<S.today){err.textContent='اختار تاريخ من النهارده';return}
+  if(swapOf(A,k)||swapOf(B,k)){err.textContent='أحد الموظفين عليه تبديل في اليوم ده. الغيه الأول';return}
+  const ea={shift:shiftIdOn(A,k),off:isOffOn(A,k)},eb={shift:shiftIdOn(B,k),off:isOffOn(B,k)},ta=swTxt(A,k),tb=swTxt(B,k);
+  const b=S.db.batch();
+  b.set(S.db.doc('staff/'+A.id),{swaps:{[k]:{shift:eb.shift,off:eb.off,with:B.name,withId:B.id}}},{merge:true});
+  b.set(S.db.doc('staff/'+B.id),{swaps:{[k]:{shift:ea.shift,off:ea.off,with:A.name,withId:A.id}}},{merge:true});
+  $('#sw-go').disabled=true;
+  if(await wr(()=>b.commit())){
+    push('🔄 تبديل شيفت '+fmtDate(k)+'\n'+A.name+': '+ta+' ← '+tb+'\n'+B.name+': '+tb+' ← '+ta,'swap');
+    toast('اتبدّل الشيفت: '+A.name+' ⇄ '+B.name);closeModal();adminBody();
+  }else $('#sw-go').disabled=false;
+}
+async function swapCancel(k,aid,bid){
+  const del=firebase.firestore.FieldValue.delete(),b=S.db.batch();
+  [aid,bid].forEach(id=>b.set(S.db.doc('staff/'+id),{swaps:{[k]:del}},{merge:true}));
+  if(await wr(()=>b.commit())){toast('اتلغى التبديل');swapModal(true);adminBody()}
 }
 
 /* settings / setup */
@@ -800,6 +861,9 @@ document.addEventListener('click',async e=>{
     case 'd-next':S.adm.date=addDays(S.adm.date,1);adminBody();break;
     case 'd-today':S.adm.date=S.today;adminBody();break;
     case 'rec-new':recModal(null,t.dataset.staff);break;
+    case 'swap-open':swapModal();break;
+    case 'swap-go':await swapGo();break;
+    case 'swap-cancel':await swapCancel(t.dataset.d,t.dataset.a,t.dataset.b);break;
     case 'rec-edit':{const r=recordsFor(S.adm.date).find(x=>x.id===t.dataset.id);if(r)recModal(r)}break;
     case 'preset':{const p=preset(t.dataset.p);S.rep.from=p[0];S.rep.to=p[1];runReport()}break;
     case 'rep-run':S.rep.from=$('#rfrom').value;S.rep.to=$('#rto').value;runReport();break;
@@ -856,7 +920,7 @@ async function boot(){
   setInterval(sweep,60000);setTimeout(sweep,10000);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
-window.__T={openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
+window.__T={isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
 boot();
 
 
