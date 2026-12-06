@@ -178,10 +178,26 @@ async function backup(){
   if(btn)btn.disabled=false;
 }
 
+/* ---------- من شاشة الكاشير: اختار اسمك + الرقم السري ---------- */
+function whoOpen(kind){
+  const t=T(),{S,esc,openModal}=t;
+  const list=S.staff.filter(s=>s.active!==false&&(S.branch==='all'||s.branch===S.branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  openModal('<h2>'+(kind==='swap'?'تبديل شيفت':'سجلي')+'</h2><small>اختار اسمك وبعدين اكتب رقمك السري.</small><div class="grid" style="grid-template-columns:1fr 1fr">'+
+    (list.length?list.map(s=>'<button class="tile" data-xa="who-pick" data-kind="'+kind+'" data-id="'+esc(s.id)+'"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><span class="tname">'+esc(s.name)+'</span></button>').join(''):'<div class="empty">مفيش موظفين.</div>')+
+    '</div><div class="actions"><button class="btn" data-act="close">إلغاء</button></div>','wide');
+}
+function whoPick(kind,id){
+  const t=T(),st=t.S.staff.find(x=>x.id===id);if(!st)return;
+  t.openPin({key:id,name:st.name,title:kind==='swap'?'تبديل شيفت':'سجلي',verify:p=>t.hashPin(st.id,p).then(h=>h===st.pinHash),onOk:()=>{if(kind==='swap')swapOpen(id);else myRecord(id)}});
+}
+
 /* ---------- أحداث ---------- */
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-xa]');if(!b)return;const a=b.dataset.xa,t=T();if(!t)return;
   switch(a){
+    case 'who-swap':whoOpen('swap');break;
+    case 'who-rec':whoOpen('rec');break;
+    case 'who-pick':whoPick(b.dataset.kind,b.dataset.id);break;
     case 'swap-me':swapOpen(t.S.me);break;
     case 'swap-go':await swapGo();break;
     case 'my-rec':myRecord(t.S.me);break;
