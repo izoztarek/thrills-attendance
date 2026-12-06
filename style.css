@@ -243,3 +243,13 @@ label.f small{font-weight:400}
 .filebtn{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .mname{align-self:center;font-family:var(--f-display);font-size:1.2rem}
 .btn.lg{width:100%;min-height:54px;font-size:1.1rem;margin-bottom:8px}
+
+/* kiosk dock */
+.dock{display:flex;flex-direction:column;gap:12px;align-items:stretch;margin-top:6px;font-size:.9rem}
+.dock>#presence{text-align:center}
+.dock-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px}
+.dk{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:68px;padding:10px 6px;border-radius:16px;
+  background:var(--surface);border:1.5px solid var(--line);color:var(--muted);font-size:.8rem;font-weight:600;line-height:1.2;text-align:center}
+.dk svg{color:var(--accent)}
+.dk:hover{border-color:var(--accent);color:var(--ink)}
+.dk:active{transform:scale(.97)}

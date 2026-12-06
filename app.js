@@ -106,6 +106,10 @@ const brName=id=>{const b=(S.cfg.branches||[]).find(x=>x.id===id);return b?b.nam
 const shiftOf=id=>(S.cfg.shifts||[]).find(x=>x.id===id);
 /* تبديل الشيفت: staff.swaps = {'yyyy-mm-dd':{shift,off,with,withId}} بيغلب الشيفت ويوم الإجازة الأساسيين في اليوم ده بس */
 /* شيفت بمواعيد خاصة في يوم معين من الأسبوع: shift.days = {5:{start:'12:00',hours:11}} (5 = الجمعة) */
+const DKI={download:'<path d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"/>',book:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13"/>',box:'<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>'};
+const DKA={install:'data-act="install"','ba-open':'data-ba="open"','oa-open':'data-oa="open-order"','aa-open':'data-aa="open"',admin:'data-act="admin-login"'};
+function dk(k,ic,label){return '<button class="dk" '+DKA[k]+'><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+DKI[ic]+'</svg><span>'+label+'</span></button>'}
+
 const effSh=(sh,k)=>{if(!sh)return sh;const o=sh.days&&sh.days[fromKey(k).getDay()];return o?Object.assign({},sh,{start:o.start||sh.start,hours:o.hours||sh.hours}):sh};
 const shiftAt=(id,k)=>effSh(shiftOf(id),k);
 const hoursOf=rec=>{const sh=rec&&rec.shiftId?shiftAt(rec.shiftId,rec.date):null;return(sh&&sh.hours)||(S.cfg&&S.cfg.shiftHours)||9};
@@ -149,7 +153,8 @@ function render(){
   const chips=brs.length>1?'<div class="chips" role="group" aria-label="الفرع">'+
     ['all'].concat(brs.map(b=>b.id)).map(id=>'<button class="chip" data-act="chip" data-b="'+esc(id)+'" aria-pressed="'+(S.branch===id)+'">'+(id==='all'?'كل الفروع':esc(brName(id)))+'</button>').join('')+'</div>':'<span></span>';
   setApp(head()+'<div class="bar">'+chips+'<label class="search"><input id="q" class="inp" type="search" placeholder="دوّر على اسمك" autocomplete="off" value="'+esc(S.search)+'"></label></div>'+
-    '<div class="grid" id="grid"></div><div class="foot"><span id="presence"></span><span>'+(isStandalone()?'':'<button class="linkbtn" data-act="install">ثبّت التطبيق</button> ')+'<button class="linkbtn" data-ba="open">وصفات الباريستا</button> <button class="linkbtn" data-oa="open-order">طلب نواقص للمصنع</button> <button class="linkbtn" data-aa="open">تقفيل اليوم</button> <button class="linkbtn" data-act="admin-login">دخول المدير</button></span></div>');
+    '<div class="grid" id="grid"></div><div class="dock"><span id="presence" class="muted"></span><nav class="dock-row" aria-label="اختصارات">'+
+      (isStandalone()?'':dk('install','download','ثبّت التطبيق'))+dk('ba-open','book','وصفات الباريستا')+dk('oa-open','box','طلب نواقص')+dk('aa-open','check','تقفيل اليوم')+dk('admin','lock','دخول المدير')+'</nav></div>');
   fillGrid();tick();
 }
 const SECT=[['att','الحضور',['today','report','staff','alerts']],['ord','الطلبات',['orders','oset']],['cost','التكلفة والوصفات',['ings','recs','calc']],['pay','المرتبات',['payroll','payset']],['acct','الحسابات',['closes','exps','pnl']],['cfg','الإعدادات',['settings']]];
