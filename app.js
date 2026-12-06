@@ -105,9 +105,13 @@ const lastClosedToday=id=>S.att.filter(a=>a.staffId===id&&a.outAt&&a.date===S.to
 const brName=id=>{const b=(S.cfg.branches||[]).find(x=>x.id===id);return b?b.name:''};
 const shiftOf=id=>(S.cfg.shifts||[]).find(x=>x.id===id);
 /* تبديل الشيفت: staff.swaps = {'yyyy-mm-dd':{shift,off,with,withId}} بيغلب الشيفت ويوم الإجازة الأساسيين في اليوم ده بس */
+/* شيفت بمواعيد خاصة في يوم معين من الأسبوع: shift.days = {5:{start:'12:00',hours:11}} (5 = الجمعة) */
+const effSh=(sh,k)=>{if(!sh)return sh;const o=sh.days&&sh.days[fromKey(k).getDay()];return o?Object.assign({},sh,{start:o.start||sh.start,hours:o.hours||sh.hours}):sh};
+const shiftAt=(id,k)=>effSh(shiftOf(id),k);
+const hoursOf=rec=>{const sh=rec&&rec.shiftId?shiftAt(rec.shiftId,rec.date):null;return(sh&&sh.hours)||(S.cfg&&S.cfg.shiftHours)||9};
 const swapOf=(st,k)=>(st&&st.swaps&&st.swaps[k])||null;
 const shiftIdOn=(st,k)=>{const w=swapOf(st,k);return w?(w.shift||null):(st.shift||null)};
-const shiftOn=(st,k)=>shiftOf(shiftIdOn(st,k));
+const shiftOn=(st,k)=>shiftAt(shiftIdOn(st,k),k);
 const isOffOn=(st,k)=>{const w=swapOf(st,k);return w?!!w.off:st.dayOff===fromKey(k).getDay()};
 const shiftPassed=st=>{const sh=shiftOn(st,S.today);if(!sh)return true;return Date.now()>atTime(S.today,sh.start)+(S.cfg.grace||0)*60000};
 const devBranch=st=>S.branch!=='all'?S.branch:st.branch;
@@ -276,7 +280,7 @@ function swapCandidate(st,own,now){
   const grace=S.cfg.grace||0,offOwn=offsetOf(now,own.start);
   if(offOwn==null||Math.abs(offOwn)<120)return null;
   let best=null;
-  (S.cfg.shifts||[]).forEach(x=>{if(x.id===own.id)return;const o=offsetOf(now,x.start);
+  (S.cfg.shifts||[]).forEach(x0=>{if(x0.id===own.id)return;const x=effSh(x0,dkey(now)),o=offsetOf(now,x.start);
     if(o!=null&&o>=-120&&o<=grace&&(best===null||Math.abs(o)<Math.abs(best.o)))best={sh:x,o}});
   return best?best.sh:null;
 }
@@ -299,7 +303,7 @@ async function punchIn(st,sh,swapped){
 }
 function shiftEndOf(o){
   if(!o||!o.shiftStart)return null;const off=offsetOf(o.inAt,o.shiftStart);if(off==null)return null;
-  return o.inAt-off*60000+(S.cfg.shiftHours||9)*3600e3;
+  return o.inAt-off*60000+hoursOf(o)*3600e3;
 }
 function remainMin(o){const e=shiftEndOf(o);return e?Math.ceil((e-Date.now())/60000):0}
 async function finishOut(st,o,early){
@@ -331,7 +335,7 @@ function showResult(r){
   }else{
     const first=r.st.name.split(' ')[0];
     if(r.kind==='in'){
-      const sh=shiftOf(r.rec.shiftId)||shiftOn(r.st,r.rec.date),late=r.rec.lateMin;
+      const sh=shiftAt(r.rec.shiftId,r.rec.date)||shiftOn(r.st,r.rec.date),late=r.rec.lateMin;
       body='<div class="ic">'+CHECK+'</div><h2>'+(new Date().getHours()<12?'صباح الخير':'مساء الخير')+' يا '+esc(first)+'</h2>'+
         '<p>حضورك اتسجل الساعة <b class="num">'+fmtT(r.rec.inAt)+'</b></p>'+
         (late?'<span class="pill warn">متأخر '+fmtDur(late)+'</span>':'<span class="pill ok">في الميعاد</span>')+
@@ -434,7 +438,7 @@ async function claimAlert(id,kind,st,msg){
 }
 function afterIn(st,rec){
   if(!S.cfg||!S.cfg.ntfyTopic)return;
-  const on=S.cfg.alertOn||{},sh=shiftOf(rec.shiftId)||shiftOn(st,rec.date),id=st.id+'_'+rec.inAt,where=brName(rec.branch||st.branch);
+  const on=S.cfg.alertOn||{},sh=shiftAt(rec.shiftId,rec.date)||shiftOn(st,rec.date),id=st.id+'_'+rec.inAt,where=brName(rec.branch||st.branch);
   const off=sh?offsetOf(rec.inAt,sh.start):null;if(off==null)return;
   const early=S.cfg.earlyMin==null?30:S.cfg.earlyMin;
   if(rec.lateMin>0){if(on.late!==false)claimAlert('late_'+id,'late',st,'⏰ '+st.name+' اتأخر '+fmtDur(rec.lateMin)+(where?' ('+where+')':'')+' - حضر '+fmtT(rec.inAt))}
@@ -521,7 +525,7 @@ function tabToday(){
     '<div class="tiles"><div class="stat ok"><b class="num">'+c.in+'</b><span>جوه دلوقتي</span></div><div class="stat"><b class="num">'+c.done+'</b><span>خلصوا</span></div>'+
     '<div class="stat warn"><b class="num">'+c.late+'</b><span>متأخرين</span></div><div class="stat bad"><b class="num">'+c.absent+'</b><span>غايبين</span></div></div>'+
     '<div class="list">'+(rows.length?rows.map(x=>{
-      const st=x.st,rr=x.rs[0],sh=(rr&&shiftOf(rr.shiftId))||shiftOn(st,k),swNote=rr&&rr.shiftId&&rr.shiftId!==shiftIdOn(st,k)?'بدّل الشيفت':'';
+      const st=x.st,rr=x.rs[0],sh=(rr&&shiftAt(rr.shiftId,k))||shiftOn(st,k),swNote=rr&&rr.shiftId&&rr.shiftId!==shiftIdOn(st,k)?'بدّل الشيفت':'';
       return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><b>'+esc(st.name)+'</b><small>'+
         esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):'',swapOf(st,k)?'تبديل مع '+swapOf(st,k).with:'',swNote].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
         (x.rs.length?x.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):(Date.now()-r.inAt>=OPEN_MAX?'<span class="pill bad">نسي الانصراف</span>':'لسه'))+'</span>'+
@@ -775,7 +779,7 @@ async function swapCancel(k,aid,bid){
 function newDraft(c){
   c=c||{};const al=c.alertOn||{};
   return{branches:(c.branches&&c.branches.length?c.branches:[{id:uid('b'),name:''}]).map(b=>({id:b.id,name:b.name})),
-    shifts:(c.shifts&&c.shifts.length?c.shifts:[{id:uid('sh'),name:'صباحي',start:'09:00'},{id:uid('sh'),name:'مسائي',start:'17:00'}]).map(x=>({id:x.id,name:x.name,start:x.start})),
+    shifts:(c.shifts&&c.shifts.length?c.shifts:[{id:uid('sh'),name:'صباحي',start:'09:00'},{id:uid('sh'),name:'مسائي',start:'17:00'}]).map(x=>{const f=x.days&&x.days[5]||{};return{id:x.id,name:x.name,start:x.start,fs:f.start||'',fh:f.hours||''}}),
     grace:c.grace==null?10:c.grace,earlyMin:c.earlyMin==null?30:c.earlyMin,absentAfter:c.absentAfter==null?60:c.absentAfter,forgotHours:c.forgotHours==null?12:c.forgotHours,shiftHours:c.shiftHours==null?9:c.shiftHours,earlyTol:c.earlyTol==null?10:c.earlyTol,owners:Array.isArray(c.owners)?c.owners.join('، '):(c.owners||'زياد، سيد، إبراهيم'),
     alertOn:{late:al.late!==false,early:al.early!==false,absent:al.absent!==false,forgot:al.forgot!==false},
     ntfyTopic:c.ntfyTopic||newTopic(),email:'',pw:'',pw2:''};
@@ -789,6 +793,8 @@ function cfgForm(setup){
     '<div><button class="btn sm" data-act="cfg-add" data-l="branches">+ فرع</button></div></section>'+
     '<section class="sec"><h3>الشيفتات</h3>'+d.shifts.map((x,i)=>'<div class="line"><label class="f">الاسم<input class="inp" data-list="shifts" data-i="'+i+'" data-f="name" value="'+esc(x.name)+'"></label>'+
       '<label class="f">بيبدأ الساعة<input class="inp" type="time" data-list="shifts" data-i="'+i+'" data-f="start" value="'+esc(x.start)+'"></label>'+
+      '<label class="f">يوم الجمعة بيبدأ<input class="inp" type="time" data-list="shifts" data-i="'+i+'" data-f="fs" value="'+esc(x.fs||'')+'"><small>سيبه فاضي لو زي باقي الأيام</small></label>'+
+      '<label class="f">مدته يوم الجمعة (ساعات)<input class="inp num" type="number" min="1" max="16" step="0.5" data-list="shifts" data-i="'+i+'" data-f="fh" value="'+esc(x.fh||'')+'"></label>'+
       (d.shifts.length>1?'<button class="btn sm bad" data-act="cfg-del" data-l="shifts" data-i="'+i+'">شيل</button>':'')+'</div>').join('')+
     '<div><button class="btn sm" data-act="cfg-add" data-l="shifts">+ شيفت</button></div></section>'+
     '<section class="sec"><h3>التأخير والتنبيهات</h3>'+num('grace','فترة السماح بالدقايق','الموظف مش بيتحسب متأخر لو حضر في الفترة دي بعد بداية الشيفت.',120)+
@@ -812,7 +818,9 @@ async function saveCfg(setup){
   const d=S.draft,err=m=>{const e=$('#c-err');if(e)e.textContent=m};
   const branches=d.branches.map(b=>({id:b.id,name:b.name.trim()})).filter(b=>b.name);
   if(!branches.length)return err('اكتب اسم فرع واحد على الأقل');
-  const shifts=d.shifts.map(x=>({id:x.id,name:x.name.trim(),start:x.start})).filter(x=>x.name);
+  const shifts=d.shifts.map(x=>{const o={id:x.id,name:x.name.trim(),start:x.start},fs=x.fs||'',fh=Number(x.fh)||0;
+    if(fs||fh){const f={};if(fs)f.start=fs;if(fh)f.hours=fh;o.days={5:f}}return o}).filter(x=>x.name);
+  if(d.shifts.some(x=>(x.fs&&!/^\d{2}:\d{2}$/.test(x.fs))||(x.fh&&!(Number(x.fh)>=1&&Number(x.fh)<=16))))return err('بيانات شيفت الجمعة غلط (الوقت أو المدة بين 1 و 16 ساعة)');
   if(!shifts.length||shifts.some(x=>!/^\d{2}:\d{2}$/.test(x.start)))return err('كل شيفت محتاج اسم ووقت بداية');
   const grace=Number(d.grace),earlyMin=Number(d.earlyMin),absentAfter=Number(d.absentAfter),forgotHours=Number(d.forgotHours);
   if(!(grace>=0&&grace<=120))return err('فترة السماح بين 0 و 120 دقيقة');
@@ -944,7 +952,7 @@ async function boot(){
   setInterval(sweep,60000);setTimeout(sweep,10000);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
-window.__T={doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
+window.__T={hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
 boot();
 
 

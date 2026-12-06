@@ -44,7 +44,7 @@ function compute(st,pay,recs,items,cfg,month,env){
       if(dd&&cov){row.lateCover=true;dd=0}
       if(dd)L('late','تأخير '+row.late+' د ('+(dd===1?'يوم':'نص يوم')+')',-c100(dd*day),k);
       if(off!=null){
-        const end=r0.inAt-off*60000+env.shiftHours*3600e3,last=rs.filter(r=>r.outAt).sort((a,b)=>b.outAt-a.outAt)[0];
+        const end=r0.inAt-off*60000+(env.hoursOf?env.hoursOf(r0):env.shiftHours)*3600e3,last=rs.filter(r=>r.outAt).sort((a,b)=>b.outAt-a.outAt)[0];
         if(last){const m=Math.floor((last.outAt-end)/60000);if(m>=cfg.otMin)row.ot=m}
       }
       const oi=its.find(i=>i.type==='ot'&&i.date===k);
@@ -83,7 +83,7 @@ function compute(st,pay,recs,items,cfg,month,env){
 
 /* ---------- data ---------- */
 function env(){
-  const t=T();return {today:t.dkey(Date.now()),now:Date.now(),openMax:t.OPEN_MAX,shiftHours:Number(t.S.cfg&&t.S.cfg.shiftHours)||9,offsetOf:t.offsetOf,addDays:t.addDays,dkey:t.dkey,dow:k=>t.fromKey(k).getDay(),isOff:t.isOffOn};
+  const t=T();return {today:t.dkey(Date.now()),now:Date.now(),openMax:t.OPEN_MAX,shiftHours:Number(t.S.cfg&&t.S.cfg.shiftHours)||9,offsetOf:t.offsetOf,addDays:t.addDays,dkey:t.dkey,dow:k=>t.fromKey(k).getDay(),isOff:t.isOffOn,hoursOf:t.hoursOf};
 }
 function sub(){
   const t=T(),S=t.S;const u=S.fbUser&&S.fbUser.uid;if(!S.db||!u||P.uid===u)return;
