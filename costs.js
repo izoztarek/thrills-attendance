@@ -549,10 +549,11 @@ function parseSheets(rowsI,rowsR){
     const id=uid('i'),qty=n(r[3])||1,price=n(r[4]),waste=Math.min(Math.max(n(r[5]),0),95);
     const g={id,name,kind,buyUnit:bu,buyQty:qty,price,waste};ings.push(g);byName[k]={id,kind,old:false};
   });
-  const groups=[],gm={};
+  const groups=[],gm={};let lastRn='';
   rowsR.slice(1).forEach((r,ix)=>{
-    const rn=String(r[0]||'').trim(),inm=String(r[3]||'').trim();if(!rn&&!inm)return;
+    let rn=String(r[0]||'').trim();const inm=String(r[3]||'').trim();if(!rn&&!inm)return;
     const row='الوصفات سطر '+(ix+2)+': ';
+    if(rn)lastRn=rn;else rn=lastRn;/* اسم الوصفة فاضي = نفس الوصفة اللي فوقها */
     if(!rn){warns.push(row+'اسم الوصفة ناقص');return}
     const k=nm(rn);let g=gm[k];
     if(!g){g=gm[k]={name:rn,cat:'',price:0,steps:'',lines:[],skip:C.recs.some(x=>nm(x.name)===k)};groups.push(g)}
