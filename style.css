@@ -724,3 +724,16 @@ input[type=checkbox]{accent-color:var(--acc-t);border-radius:8px}
 .panel>*:nth-child(2){animation-delay:.04s}.panel>*:nth-child(3){animation-delay:.08s}.panel>*:nth-child(4){animation-delay:.12s}.panel>*:nth-child(n+5){animation-delay:.16s}
 @media (prefers-reduced-motion:reduce){.panel>*{animation:none!important}.tile:hover,.btn:hover,.nv:hover{transform:none}}
 :root[data-theme="dark"] body::before{opacity:.35}
+
+/* ===== لوجو Tidy + اسم المحل (Thrills) في كل مكان ===== */
+.lock{display:inline-flex;align-items:center;gap:12px;min-width:0}
+.lock .logo{flex:none;display:inline-flex}
+.lk-sep{flex:none;width:1.5px;height:22px;border-radius:2px;background:var(--hard)}
+.shop{font-family:var(--f-display);font-weight:700;font-size:1.15rem;line-height:1;color:var(--acc-t);letter-spacing:.01em;white-space:nowrap}
+.brand{gap:4px}
+.side-brand{gap:6px}
+.side-brand .lock{gap:10px}.side-brand .shop{font-size:1rem}
+.powered{display:flex;align-items:center;gap:10px;justify-content:center;color:var(--muted);font-size:.85rem;font-weight:600;padding-bottom:4px}
+.powered .logo svg.tidy{height:22px}
+.sheet>.powered:first-child{margin-top:-4px}
+@media (max-width:380px){.lock{gap:8px}.shop{font-size:1rem}}
