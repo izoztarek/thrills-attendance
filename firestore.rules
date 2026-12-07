@@ -167,6 +167,14 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // المخزون والصلاحية: للمدير بس. سجل الحركات ثابت (إضافة فقط)
+    match /inv_batches/{id} { allow read, write: if isAdmin(); }
+    match /inv_cfg/{doc} { allow read, write: if isAdmin(); }
+    match /inv_moves/{id} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
     // المرتبات: كلها للمدير بس (مرتبات، بنود، قواعد، شهور مقفولة)
     match /pay/{id} { allow read, write: if isAdmin(); }
     match /payitems/{id} { allow read, write: if isAdmin(); }

@@ -171,7 +171,7 @@ async function bestClear(){const t=T();if(await t.wr(()=>t.S.db.doc('pub/_best')
 async function swapCancelReq(id){const t=T();if(await t.wr(()=>t.S.db.doc('swapreqs/'+id).update({status:'cancelled'}))){t.toast('اتلغى التبديل');t.adminBody()}}
 
 /* ---------- نسخة احتياطية ---------- */
-const COLS=['config','staff','attendance','alerts','closings','expenses','orders','ingredients','recipes','recipebook','costcfg','pay','payitems','paycfg','paymonths','acfg','swapreqs','pub'];
+const COLS=['config','staff','attendance','alerts','closings','expenses','orders','ingredients','recipes','recipebook','costcfg','pay','payitems','paycfg','paymonths','acfg','swapreqs','pub','audit','inv_batches','inv_moves','inv_cfg'];
 function backupBox(){
   return '<section class="sec"><h3>نسخة احتياطية</h3><small>بتنزّل ملف فيه كل بيانات النظام (الموظفين والحضور والمرتبات والطلبات والتقفيلات...). خد نسخة كل أسبوع واحتفظ بيها بعيد عن الموبايل.</small>'+
     '<div class="actions"><button class="btn pri" data-xa="backup">نزّل نسخة احتياطية</button></div><div id="bk-st" class="muted"></div></section>';
