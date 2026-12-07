@@ -329,3 +329,9 @@ body.adm .wrap{max-width:none;gap:0}
 @media (min-width:900px){.nv[aria-selected="true"],.nv[aria-selected="true"] svg{color:var(--accent-ink)}}
 input[type=checkbox],input[type=radio]{width:24px;height:24px;accent-color:var(--accent);flex:none}
 .actions,.chips,.dock-row{row-gap:8px}
+
+/* موبايل/آيفون: منع الزوم عند الضغط السريع المتتالي (PIN وغيره) ومنع زوم التركيز في الحقول */
+html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
+button,a,label,.tile,.dk,.chip,[role=button],[data-act],[data-sk],[data-xa],[data-k]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+input,select,textarea,.inp{font-size:max(16px,1em)}
+input[type=date]{width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-align:center}

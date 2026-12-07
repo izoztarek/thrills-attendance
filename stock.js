@@ -12,7 +12,7 @@ const BASE={w:'جم',v:'مل',p:'حبة'};
 const REASONS=['انتهت الصلاحية','وقعت / اتسكبت','جودة مش كويسة','غلط تحضير','أخرى'];
 const EXPS=[['none','من غير صلاحية',null],['d3','+٣ أيام',3],['d7','+أسبوع',7],['d14','+أسبوعين',14],['d30','+شهر',30],['date','تاريخ تاني',-1]];
 const DEF={alertDays:3};
-const K={ings:[],batches:[],moves:null,cfg:{min:{},alert:{}},unsubs:[],subUid:null,ok:{i:false,b:false},q:'',f:'all',kb:null,kUnsub:null,syncSig:''};
+const K={ings:[],batches:[],moves:null,cfg:{min:{},alert:{},pack:{}},unsubs:[],subUid:null,ok:{i:false,b:false},q:'',f:'all',kb:null,kUnsub:null,syncSig:''};
 const KS={staffId:null,name:'',mode:'recv',q:'',item:null,unit:null,exp:'none',log:[]};
 
 const AR='٠١٢٣٤٥٦٧٨٩';
@@ -34,7 +34,15 @@ function fmtQty(q,kind){
 const alertDays=id=>{const a=K.cfg.alert&&K.cfg.alert[id];return a!=null&&a>=0?a:DEF.alertDays};
 
 /* ---------- قايمة الخامات: للمدير من ingredients، وللتابلت من pub/_items ---------- */
-const itemsAdmin=()=>K.ings.map(g=>({id:g.id,name:g.name,kind:g.kind||'p'}));
+/* عبوة الاستلام (زجاجة/كيس/علبة): من إعداد المدير، أو من حجم عبوة الشراء المسجّلة في الخامة */
+function packFor(g){
+  const kind=g.kind||'p';if(kind==='p')return null;
+  const c=K.cfg.pack&&K.cfg.pack[g.id];
+  if(c&&n(c.s)>0)return {n:c.n||'عبوة',s:n(c.s)};
+  const u=U[g.buyUnit];const sz=u&&u.k===kind?n(g.buyQty)*u.f:0;
+  return sz>0&&sz!==1000&&sz!==1?{n:'عبوة',s:sz}:null;
+}
+const itemsAdmin=()=>K.ings.map(g=>{const pk=packFor(g);return {id:g.id,name:g.name,kind:g.kind||'p',pn:pk?pk.n:'',ps:pk?pk.s:0}});
 function itemsPub(){const p=T().S.pub&&T().S.pub._items;return p&&Array.isArray(p.items)?p.items:[]}
 const items=()=>K.ings.length?itemsAdmin():itemsPub();
 const itemOf=id=>items().find(x=>x.id===id);
@@ -63,10 +71,10 @@ function sub(){
   const fail=()=>{t.toast('مقدرتش أحمّل المخزون. جرّب تاني')};
   K.unsubs.push(S.db.collection('ingredients').onSnapshot(q=>{K.ings=t.mapDocs(q).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));K.ok.i=true;syncItems();refresh()},()=>{K.ok.i=true;fail();refresh()}));
   K.unsubs.push(S.db.collection('inv_batches').where('open','==',true).onSnapshot(q=>{K.batches=t.mapDocs(q);K.ok.b=true;refresh()},()=>{K.ok.b=true;fail();refresh()}));
-  K.unsubs.push(S.db.doc('inv_cfg/main').onSnapshot(s=>{const d=s.exists?s.data():{};K.cfg={min:d.min||{},alert:d.alert||{}};refresh()},()=>{}));
+  K.unsubs.push(S.db.doc('inv_cfg/main').onSnapshot(s=>{const d=s.exists?s.data():{};K.cfg={min:d.min||{},alert:d.alert||{},pack:d.pack||{}};syncItems();refresh()},()=>{}));
 }
 function clear(){
-  K.unsubs.forEach(f=>{try{f()}catch(e){}});K.unsubs=[];K.subUid=null;K.ings=[];K.batches=[];K.moves=null;K.cfg={min:{},alert:{}};K.ok={i:false,b:false};K.syncSig='';
+  K.unsubs.forEach(f=>{try{f()}catch(e){}});K.unsubs=[];K.subUid=null;K.ings=[];K.batches=[];K.moves=null;K.cfg={min:{},alert:{},pack:{}};K.ok={i:false,b:false};K.syncSig='';
   kClose();
 }
 /* بيحدّث قايمة الخامات اللي بتظهر للتابلت (اسم + نوع بس) لو اتغيّرت */
@@ -190,12 +198,14 @@ function haveHint(){
 function itemModal(id){
   const {openModal,esc,fmtT,fmtDate,dkey}=T();const g=itemOf(id);if(!g)return;
   const s=state(id),bs=openB().filter(b=>b.ingId===id).sort((a,b)=>(a.exp||'9999')<(b.exp||'9999')?-1:1);
-  const mnU=g.kind==='w'?'kg':g.kind==='v'?'l':'pc',mnv=s.min>0?r3(s.min/U[mnU].f):'';
+  const mnU=g.kind==='w'?'kg':g.kind==='v'?'l':'pc',mnv=s.min>0?r3(s.min/U[mnU].f):'',pk0=(K.cfg.pack&&K.cfg.pack[id])||(g.ps>0?{s:g.ps,n:g.pn}:null);
   openModal('<h2>'+esc(g.name)+'</h2><p style="margin:0">الموجود: <b class="num">'+fmtQty(s.have,g.kind)+'</b></p>'+
     (bs.length?'<div class="list">'+bs.map(b=>{const t=tsMs(b.ts);return '<article class="item"><div class="who"><div><b class="num">'+fmtQty(n(b.qtyLeft),g.kind)+'</b><small>'+esc(b.recv||'')+(b.byName?' · '+esc(b.byName):'')+(t?' '+esc(fmtT(t)):'')+'</small></div></div><div class="st">'+(b.exp?'<span class="pill '+(daysTo(b.exp)<0?'bad':daysTo(b.exp)<=alertDays(id)?'warn':'')+'">'+esc(b.exp)+'</span>':'<span class="pill">من غير صلاحية</span>')+
       '<button class="btn sm" data-sk="fix" data-id="'+esc(b.id)+'">صحّح</button></div></article>'}).join('')+'</div>':'<div class="empty">مفيش دفعات.</div>')+
     '<div class="row2"><label class="f">الحد الأدنى ('+U[mnU].n+')<input id="sk-min" class="inp num" type="number" inputmode="decimal" min="0" step="any" value="'+(mnv===''?'':esc(mnv))+'"></label>'+
     '<label class="f">نبّهني قبل الانتهاء بـ (يوم)<input id="sk-al" class="inp num" type="number" inputmode="numeric" min="0" step="1" value="'+esc(alertDays(id))+'"></label></div>'+
+    (g.kind==='w'||g.kind==='v'?'<div class="f" style="gap:6px"><span>عبوة الاستلام <small class="muted">(اللي الباريستا بيعدّها: زجاجة / كيس / علبة)</small></span><div class="row2"><input id="sk-pn" class="inp" autocomplete="off" placeholder="الاسم (زجاجة)" value="'+esc((K.cfg.pack&&K.cfg.pack[id]&&K.cfg.pack[id].n)||(g.pn||''))+'">'+
+      '<div class="row2"><input id="sk-ps" class="inp num" type="number" inputmode="decimal" min="0" step="any" placeholder="حجمها" value="'+(pk0?esc(r3(pk0.s/U[mnU].f)):'')+'"><select class="inp" disabled><option>'+U[mnU].n+'</option></select></div></div><small class="muted">سيبها فاضية لو مفيش عبوة معيّنة.</small></div>':'')+
     '<div class="err" id="sk-err"></div><div class="actions"><button class="btn pri" data-sk="cfgsave" data-id="'+esc(id)+'">حفظ</button><button class="btn" data-act="close">إغلاق</button></div>');
 }
 function fixModal(batchId){
@@ -279,9 +289,10 @@ async function cfgSave(id){
   const {S,wr,toast,closeModal,$}=T();const g=itemOf(id);if(!g)return;
   const mnU=g.kind==='w'?'kg':g.kind==='v'?'l':'pc';
   const mn=r3(n($('#sk-min').value)*U[mnU].f),al=Math.max(0,Math.round(n($('#sk-al').value)));
-  const min=Object.assign({},K.cfg.min),alert=Object.assign({},K.cfg.alert);
+  const min=Object.assign({},K.cfg.min),alert=Object.assign({},K.cfg.alert),pack=Object.assign({},K.cfg.pack);
   if(mn>0)min[id]=mn;else delete min[id];alert[id]=al;
-  if(await wr(()=>S.db.doc('inv_cfg/main').set({min,alert,updatedAt:Date.now()}))){K.cfg={min,alert};closeModal();toast('اتحفظ');fill()}
+  const ps=$('#sk-ps');if(ps){const sz=r3(n(ps.value)*U[mnU].f),pn=($('#sk-pn').value||'').trim().slice(0,20)||'عبوة';if(sz>0)pack[id]={n:pn,s:sz};else delete pack[id]}
+  if(await wr(()=>S.db.doc('inv_cfg/main').set({min,alert,pack,updatedAt:Date.now()}))){K.cfg={min,alert,pack};syncItems();closeModal();toast('اتحفظ');fill()}
 }
 
 /* ================= شاشة الباريستا (التابلت) ================= */
@@ -316,20 +327,27 @@ function kDraw(){
     '<div class="actions"><button class="btn pri" data-act="close">خلصت</button></div>';
   const qi=document.getElementById('k-q');if(qi&&KS._focus){qi.focus();qi.setSelectionRange(qi.value.length,qi.value.length)}
 }
+function kUnits(g){
+  const us=KU[g.kind||'p'].map(u=>({k:u,t:U[u].n,f:U[u].f}));
+  if(g.ps>0)us.unshift({k:'pack',t:(g.pn||'عبوة')+' ('+fmtQty(g.ps,g.kind)+')',f:g.ps});
+  return us;
+}
 function kItemView(el){
   const {esc}=T();const g=itemOf(KS.item);if(!g){KS.item=null;return kDraw()}
-  const us=KU[g.kind||'p'];if(!KS.unit||us.indexOf(KS.unit)<0)KS.unit=us[0];
+  const us=kUnits(g);if(!KS.unit||!us.some(u=>u.k===KS.unit))KS.unit=us[0].k;
   const recv=KS.mode==='recv';
   el.innerHTML='<h2>'+esc(g.name)+'</h2><small class="muted">'+(recv?'استلام':'هدر')+' · '+esc(KS.name)+(recv?'':' · الموجود '+fmtQty(onHand(g.id),g.kind))+'</small>'+
     '<label class="f">الكمية<input id="k-qty" class="inp num" type="number" inputmode="decimal" min="0" step="any" autocomplete="off" style="font-size:1.6rem;min-height:60px"></label>'+
-    (us.length>1?'<div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible">'+us.map(u=>'<button class="chip" data-sk="k-unit" data-u="'+u+'" aria-pressed="'+(KS.unit===u)+'" style="min-height:48px">'+U[u].n+'</button>').join('')+'</div>':'<div class="muted">الوحدة: '+U[us[0]].n+'</div>')+
-    (recv?'<div class="f" style="gap:6px"><span>تاريخ الانتهاء</span><div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible">'+EXPS.map(e=>'<button class="chip" data-sk="k-exp" data-e="'+e[0]+'" aria-pressed="'+(KS.exp===e[0])+'" style="min-height:48px">'+e[1]+'</button>').join('')+'</div>'+
-      (KS.exp==='date'?'<input id="k-date" class="inp" type="date" min="'+todayK()+'">':'')+
+    (us.length>1?'<div class="chips" id="k-units" style="margin:0;flex-wrap:wrap;overflow:visible">'+us.map(u=>'<button class="chip" data-sk="k-unit" data-u="'+u.k+'" aria-pressed="'+(KS.unit===u.k)+'" style="min-height:48px">'+esc(u.t)+'</button>').join('')+'</div>':'<div class="muted">الوحدة: '+esc(us[0].t)+'</div>')+
+    (recv?'<div class="f" style="gap:6px"><span>تاريخ الانتهاء</span><div class="chips" id="k-exps" style="margin:0;flex-wrap:wrap;overflow:visible">'+EXPS.map(e=>'<button class="chip" data-sk="k-exp" data-e="'+e[0]+'" aria-pressed="'+(KS.exp===e[0])+'" style="min-height:48px">'+e[1]+'</button>').join('')+'</div>'+
+      '<div id="k-datewrap"'+(KS.exp==='date'?'':' hidden')+'><input id="k-date" class="inp" type="date" min="'+todayK()+'" style="min-height:52px"></div>'+
       '<small class="muted" id="k-expnote">'+kExpNote()+'</small></div>':
-      '<div class="f" style="gap:6px"><span>السبب</span><div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible">'+REASONS.map((r,i)=>'<button class="chip" data-sk="k-rs" data-r="'+i+'" aria-pressed="'+((KS.rs==null?0:KS.rs)===i)+'" style="min-height:48px">'+r+'</button>').join('')+'</div></div>')+
+      '<div class="f" style="gap:6px"><span>السبب</span><div class="chips" id="k-rss" style="margin:0;flex-wrap:wrap;overflow:visible">'+REASONS.map((r,i)=>'<button class="chip" data-sk="k-rs" data-r="'+i+'" aria-pressed="'+((KS.rs==null?0:KS.rs)===i)+'" style="min-height:48px">'+r+'</button>').join('')+'</div></div>')+
     '<div class="err" id="k-err"></div><div class="actions"><button class="btn pri" data-sk="k-save" style="min-height:56px;flex:1">'+(recv?'سجّل الاستلام':'سجّل الهدر')+'</button><button class="btn" data-sk="k-back" style="min-height:56px">رجوع</button></div>';
   const q=document.getElementById('k-qty');if(q)q.focus();
 }
+/* تحديث الأزرار في مكانها من غير ما نعيد رسم الشاشة (بيمنع الوميض والتعليق وضياع الكمية) */
+function pressOnly(box,btn){document.querySelectorAll(box+' .chip').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))}
 function kExpNote(){
   const e=EXPS.find(x=>x[0]===KS.exp);if(!e)return '';
   if(e[2]>0)return 'هتنتهي يوم '+addK(todayK(),e[2]);
@@ -343,8 +361,8 @@ function kExpValue(){
 async function kSave(){
   const t=T();const {toast,$}=t;const g=itemOf(KS.item);if(!g)return;
   const err=m=>{$('#k-err').textContent=m};
-  const u=U[KS.unit],qty=n($('#k-qty').value);if(!(qty>0))return err('اكتب الكمية');
-  const base=r3(qty*u.f);const w={byId:KS.staffId,byName:KS.name};
+  const uu=kUnits(g).find(x=>x.k===KS.unit)||{f:1},qty=n($('#k-qty').value);if(!(qty>0))return err('اكتب الكمية');
+  const base=r3(qty*uu.f);const w={byId:KS.staffId,byName:KS.name};
   const bt=$('[data-sk="k-save"]');bt.disabled=true;
   if(KS.mode==='recv'){
     const exp=kExpValue();if(exp==='?'){bt.disabled=false;return err('اختار تاريخ الانتهاء')}
@@ -387,9 +405,9 @@ document.addEventListener('click',async e=>{
     case 'k-open':whoOpenK();break;
     case 'k-mode':KS.mode=el.dataset.m;KS.item=null;KS.q='';kDraw();break;
     case 'k-item':KS.item=el.dataset.id;KS.unit=null;KS.exp='none';KS.rs=null;kDraw();break;
-    case 'k-unit':KS.unit=el.dataset.u;{const v=$('#k-qty')&&$('#k-qty').value;kDraw();if($('#k-qty'))$('#k-qty').value=v}break;
-    case 'k-exp':{const v=$('#k-qty')&&$('#k-qty').value;KS.exp=el.dataset.e;kDraw();if($('#k-qty'))$('#k-qty').value=v}break;
-    case 'k-rs':{const v=$('#k-qty')&&$('#k-qty').value;KS.rs=Number(el.dataset.r);kDraw();if($('#k-qty'))$('#k-qty').value=v}break;
+    case 'k-unit':KS.unit=el.dataset.u;pressOnly('#k-units',el);break;
+    case 'k-exp':{KS.exp=el.dataset.e;pressOnly('#k-exps',el);const w=$('#k-datewrap');if(w)w.hidden=KS.exp!=='date';const nn=$('#k-expnote');if(nn)nn.textContent=kExpNote()}break;
+    case 'k-rs':KS.rs=Number(el.dataset.r);pressOnly('#k-rss',el);break;
     case 'k-back':KS.item=null;kDraw();break;
     case 'k-save':await kSave();break;
     case 'k-undo':await kUndo(Number(el.dataset.i));break;
