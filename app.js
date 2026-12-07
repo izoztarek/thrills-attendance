@@ -302,7 +302,7 @@ const geoMsg=e=>e&&e.code===1?'لازم تسمح للموقع (Location) للص�
 async function geoOk(st){
   if(!S.cfg||!S.cfg.geoLock)return true;
   const b=(S.cfg.branches||[]).find(x=>x.id===devBranch(st));
-  if(!b||b.lat==null||b.lng==null)return true;
+  if(!b||b.lat==null||b.lng==null)return geoBlock(st,'المدير لسه ماحددش مكان الفرع. اطلب منه يحدده من الإعدادات.');
   const rad=S.cfg.geoRadius||150;
   let p;try{p=await getPos()}catch(e){return geoBlock(st,geoMsg(e))}
   const d=distM(p.lat,p.lng,b.lat,b.lng);
@@ -903,7 +903,7 @@ function cfgForm(setup){
     '<div><button class="btn sm" data-act="cfg-add" data-l="branches">+ فرع</button></div></section>'+
     '<section class="sec"><h3>قفل الحضور على المحل</h3>'+
       '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-geo="1"'+(d.geoLock?' checked':'')+' style="width:24px;height:24px"> الحضور والانصراف ما يتسجلوش إلا من جوه المحل</label>'+
-      '<small class="muted">اضغط "حدد مكان الفرع من هنا" وإنت واقف في المحل بتليفونك أو التابلت. الموظف بيسمح للموقع مرة واحدة. فرع مالوش مكان متحدد مش بيتقفل.</small>'+
+      '<small class="muted">اضغط "حدد مكان الفرع من هنا" وإنت واقف في المحل بتليفونك أو التابلت. الموظف بيسمح للموقع مرة واحدة. لو القفل شغال وفرع مالوش مكان متحدد، الحضور بيتقفل فيه لحد ما تحدده.</small>'+
       num('geoRadius','المسافة المسموحة بالمتر','150 متر مناسبة لمعظم المحلات',2000)+'</section>'+
     '<section class="sec"><h3>الشيفتات</h3>'+d.shifts.map((x,i)=>'<div class="line"><label class="f">الاسم<input class="inp" data-list="shifts" data-i="'+i+'" data-f="name" value="'+esc(x.name)+'"></label>'+
       '<label class="f">بيبدأ الساعة<input class="inp" type="time" data-list="shifts" data-i="'+i+'" data-f="start" value="'+esc(x.start)+'"></label>'+
