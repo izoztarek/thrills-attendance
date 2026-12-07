@@ -173,7 +173,7 @@ async function swapCancelReq(id){const t=T();if(await t.wr(()=>t.S.db.doc('swapr
 /* ---------- نسخة احتياطية ---------- */
 const COLS=['config','staff','attendance','alerts','closings','expenses','orders','ingredients','recipes','recipebook','costcfg','pay','payitems','paycfg','paymonths','acfg','swapreqs','pub','audit','inv_batches','inv_moves','inv_cfg'];
 function curTheme(){try{return localStorage.getItem('thrills.theme')==='dark'?'dark':'light'}catch(e){return 'light'}}
-function setTheme(v){try{localStorage.setItem('thrills.theme',v)}catch(e){}document.documentElement.setAttribute('data-theme',v);const m=document.querySelector('meta[name=theme-color]');if(m)m.content=v==='dark'?'#211C1B':'#FAF5EE'}
+function setTheme(v){try{localStorage.setItem('thrills.theme',v)}catch(e){}document.documentElement.setAttribute('data-theme',v);const m=document.querySelector('meta[name=theme-color]');if(m)m.content=v==='dark'?'#231C1A':'#FCF6EC'}
 function themeBox(){
   const c=curTheme();
   return '<section class="sec"><h3>المظهر</h3><small>الافتراضي فاتح. الاختيار بيتحفظ على الجهاز ده بس.</small>'+
