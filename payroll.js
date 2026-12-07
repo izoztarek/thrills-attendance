@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 const T=()=>window.__T;
-const DEF={divisor:30,grace:30,fullAfter:120,lateHalf:0.5,lateFull:1,absentDays:3,leavesMax:3,forgotFree:5,forgotDays:0.5,otRate:1,otMin:15,payDay:5,coverReplace:true};
+const DEF={divisor:30,grace:30,halfAfter:0,fullAfter:120,lateHalf:0.5,lateFull:1,absentDays:3,leavesMax:3,forgotFree:5,forgotDays:0.5,otRate:1,otMin:15,payDay:5,coverReplace:true};
 const P={pay:{},items:[],months:{},cfg:Object.assign({},DEF),month:'',recs:null,recsFor:'',loading:false,uid:null,unsubs:[],ok:{p:false,i:false,m:false,c:false},openId:null,sure:null};
 const AR='٠١٢٣٤٥٦٧٨٩';
 const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[٫,]/g,'.'));return isFinite(x)?x:0};
@@ -38,7 +38,9 @@ function compute(st,pay,recs,items,cfg,month,env){
       const off=r0.shiftStart?env.offsetOf(r0.inAt,r0.shiftStart):null;
       row.late=off!=null&&off>0?Math.round(off):0;
       const waive=its.some(i=>i.type==='late_ok'&&i.date===k),cov=coverOut.find(i=>i.date===k&&i.replace);
-      let dd=row.late>cfg.fullAfter?cfg.lateFull:row.late>cfg.grace?cfg.lateHalf:0;
+      const ha=cfg.halfAfter>cfg.grace?cfg.halfAfter:cfg.grace;   // بعد السماح وقبل حد الخصم = تأخير بيتسجّل من غير خصم
+      let dd=row.late>cfg.fullAfter?cfg.lateFull:row.late>ha?cfg.lateHalf:0;
+      if(!dd&&row.late>cfg.grace)row.lateWarn=true;
       row.lateDays=dd;
       if(dd&&waive){row.lateWaived=true;dd=0}
       if(dd&&cov){row.lateCover=true;dd=0}
@@ -78,7 +80,7 @@ function compute(st,pay,recs,items,cfg,month,env){
   return {id:st.id,name:st.name,branch:st.branch,salary,base,day:c100(day),hour:c100(hour),days,lines,warns,net,
     late:sum(['late']),absent:sum(['absent']),forgot:sum(['forgot']),adv:sum(['advance']),short:sum(['shortage']),pen:sum(['penalty']),
     ot:sum(['ot']),bonus:sum(['bonus']),cover:sum(['cover']),
-    cnt:{late:days.filter(d=>d.lateDays&&!d.lateWaived).length,absent:days.filter(d=>d.status==='absent').length,leave:leaves.length,forgot:forgot.length}};
+    cnt:{warn:days.filter(d=>d.lateWarn).length,late:days.filter(d=>d.lateDays&&!d.lateWaived).length,absent:days.filter(d=>d.status==='absent').length,leave:leaves.length,forgot:forgot.length}};
 }
 
 /* ---------- data ---------- */
@@ -145,7 +147,7 @@ function tabPayroll(){
   const tiles='<div class="tiles"><div class="stat"><b>'+nf(tot(r=>r.base)/100,0)+'</b><span>إجمالي المرتبات</span></div><div class="stat bad"><b>'+nf(Math.abs(ded)/100,0)+'</b><span>خصومات</span></div><div class="stat ok"><b>'+nf(add/100,0)+'</b><span>إضافي ومكافآت</span></div><div class="stat"><b>'+nf(tot(r=>r.salary>0?r.net:0)/100,0)+'</b><span>صافي المطلوب دفعه</span></div></div>';
   const paid=(snap&&snap.paid)||{};
   const card=r=>'<article class="item rc" data-pa="det" data-id="'+esc(r.id)+'" role="button" tabindex="0"><div class="who"><span class="av">'+esc(Array.from(r.name)[0]||'؟')+'</span><div><b>'+esc(r.name)+'</b><small>'+esc((r.branch?T().brName(r.branch):'')+(r.salary>0?' · مرتب '+nf(r.salary,0):''))+'</small></div></div>'+
-    '<div class="st">'+(r.salary>0?'':'<span class="pill warn">حدد المرتب</span>')+(r.cnt&&r.cnt.late?'<span class="pill warn">تأخير '+r.cnt.late+'</span>':'')+(r.cnt&&r.cnt.absent?'<span class="pill bad">غياب '+r.cnt.absent+'</span>':'')+(r.cnt&&r.cnt.forgot?'<span class="pill">نسيان '+r.cnt.forgot+'</span>':'')+((r.warns||[]).length?'<span class="pill warn">⚠</span>':'')+
+    '<div class="st">'+(r.salary>0?'':'<span class="pill warn">حدد المرتب</span>')+(r.cnt&&r.cnt.late?'<span class="pill warn">تأخير '+r.cnt.late+'</span>':'')+(r.cnt&&r.cnt.warn?'<span class="pill">تأخير من غير خصم '+r.cnt.warn+'</span>':'')+(r.cnt&&r.cnt.absent?'<span class="pill bad">غياب '+r.cnt.absent+'</span>':'')+(r.cnt&&r.cnt.forgot?'<span class="pill">نسيان '+r.cnt.forgot+'</span>':'')+((r.warns||[]).length?'<span class="pill warn">⚠</span>':'')+
     (paid[r.id]?'<span class="pill ok">اتدفع</span>':'')+(r.salary>0?'<b class="num" style="font-family:var(--f-display);font-size:1.15rem">'+money(r.net)+'</b>':'')+'</div></article>';
   return head+tiles+
     '<div class="ctrl"><button class="btn" data-pa="csv">تصدير Excel (ملخص)</button><button class="btn" data-pa="csvd">تصدير Excel (التفاصيل)</button>'+
@@ -260,7 +262,7 @@ function tabSet(){
       '<input class="inp num" style="width:130px" type="number" inputmode="decimal" min="0" step="any" placeholder="المرتب" data-psal="'+esc(s.id)+'" value="'+((P.pay[s.id]&&P.pay[s.id].salary)||'')+'" aria-label="مرتب '+esc(s.name)+'"></div>').join(''):'<div class="empty">ضيف موظفين الأول.</div>')+'</div></section>'+
     '<section class="sec"><h3>قواعد الحساب</h3>'+
     '<div class="row2">'+f('divisor','أيام الشهر لحساب قيمة اليوم','المرتب ÷ الرقم ده = قيمة اليوم. ساعة الوردية من الإعدادات.')+f('payDay','يوم صرف المرتب في الشهر','')+'</div>'+
-    '<div class="row2">'+f('grace','سماح التأخير (دقيقة)','لحد كده مفيش خصم.')+f('fullAfter','التأخير اللي بعده يوم كامل (دقيقة)','أكتر من كده يتخصم يوم كامل.')+'</div>'+
+    '<div class="row2">'+f('grace','سماح التأخير (دقيقة)','لحد كده مش بيتحسب تأخير.')+f('halfAfter','التأخير اللي بعده خصم (دقيقة)','بين السماح وهنا بيتسجّل تأخير من غير خصم. سيبه 0 لو الخصم يبدأ بعد السماح على طول.')+f('fullAfter','التأخير اللي بعده يوم كامل (دقيقة)','أكتر من كده يتخصم يوم كامل.')+'</div>'+
     '<div class="row2">'+f('lateHalf','خصم التأخير العادي (يوم)','بعد السماح وقبل الحد الأعلى.')+f('lateFull','خصم التأخير الكبير (يوم)','')+'</div>'+
     '<div class="row2">'+f('absentDays','خصم الغياب بدون إذن (أيام)','')+f('leavesMax','الإجازات بإذن المسموحة في الشهر','')+'</div>'+
     '<div class="row2">'+f('forgotFree','نسيان الانصراف: عدد التحذيرات في الشهر','بعدها كل مرة يتخصم.')+f('forgotDays','خصم كل مرة بعد التحذيرات (يوم)','')+'</div>'+
@@ -328,6 +330,7 @@ document.addEventListener('click',async e=>{
       const c=Object.assign({},P.cfg);document.querySelectorAll('[data-pc]').forEach(i=>{c[i.dataset.pc]=n(i.value)});document.querySelectorAll('[data-pcb]').forEach(i=>{c[i.dataset.pcb]=i.checked});
       if(!(c.divisor>=1))return toast('أيام الشهر لازم تكون 1 أو أكتر');
       if(c.grace>c.fullAfter)return toast('السماح لازم يكون أقل من حد اليوم الكامل');
+      if(c.halfAfter>0&&c.halfAfter>c.fullAfter)return toast('حد الخصم لازم يكون أقل من حد اليوم الكامل');
       if(await wr(()=>S.db.doc('paycfg/main').set(c))){P.cfg=Object.assign({},DEF,c);toast('اتحفظت القواعد')}
     }break;
   }
