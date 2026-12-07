@@ -323,8 +323,8 @@ function kDraw(){
     (l.bid&&Date.now()-l.at<200000&&!l.undone?'<button class="btn sm" data-sk="k-undo" data-i="'+i+'">تراجع</button>':(l.undone?'<span class="pill">اتلغى</span>':'<span class="pill ok">تم</span>'))+'</div></article>').join('')+'</div></section>':'';
   el.innerHTML='<h2>'+(KS.mode==='recv'?'استلام خامات':'تسجيل هدر')+'</h2><small class="muted">'+esc(KS.name)+'</small>'+kModeBar()+
     '<label class="search" style="max-width:none"><input id="k-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على الخامة" value="'+esc(KS.q)+'"></label>'+
-    '<div class="list" style="max-height:46vh;overflow:auto">'+(rows.length?rows.map(g=>'<button class="item" data-sk="k-item" data-id="'+esc(g.id)+'" style="width:100%;min-height:56px;text-align:start"><div class="who"><span class="av">'+esc(Array.from(g.name)[0]||'؟')+'</span><div><b>'+esc(g.name)+'</b>'+(KS.mode==='waste'?'<small>الموجود '+fmtQty(onHand(g.id),g.kind)+'</small>':'')+'</div></div></button>').join(''):'<div class="empty">'+(KS.mode==='waste'?'مفيش خامة في المخزون تتسجّل هدر':'مفيش خامة بالاسم ده')+'</div>')+'</div>'+log+
-    '<div class="actions"><button class="btn pri" data-act="close">خلصت</button></div>';
+    '<div class="list kl">'+(rows.length?rows.map(g=>'<button class="item" data-sk="k-item" data-id="'+esc(g.id)+'" style="width:100%;min-height:56px;text-align:start"><div class="who"><span class="av">'+esc(Array.from(g.name)[0]||'؟')+'</span><div><b>'+esc(g.name)+'</b>'+(KS.mode==='waste'?'<small>الموجود '+fmtQty(onHand(g.id),g.kind)+'</small>':'')+'</div></div></button>').join(''):'<div class="empty">'+(KS.mode==='waste'?'مفيش خامة في المخزون تتسجّل هدر':'مفيش خامة بالاسم ده')+'</div>')+'</div>'+log+
+    '<div class="kfoot"><button class="btn pri lg" data-act="close">تمام، خلصت</button></div>';
   const qi=document.getElementById('k-q');if(qi&&KS._focus){qi.focus();qi.setSelectionRange(qi.value.length,qi.value.length)}
 }
 function kUnits(g){
@@ -344,7 +344,7 @@ function kItemView(el){
       '<small class="muted" id="k-expnote">'+kExpNote()+'</small></div>':
       '<div class="f" style="gap:6px"><span>السبب</span><div class="chips" id="k-rss" style="margin:0;flex-wrap:wrap;overflow:visible">'+REASONS.map((r,i)=>'<button class="chip" data-sk="k-rs" data-r="'+i+'" aria-pressed="'+((KS.rs==null?0:KS.rs)===i)+'" style="min-height:48px">'+r+'</button>').join('')+'</div></div>')+
     '<div class="err" id="k-err"></div><div class="actions"><button class="btn pri" data-sk="k-save" style="min-height:56px;flex:1">'+(recv?'سجّل الاستلام':'سجّل الهدر')+'</button><button class="btn" data-sk="k-back" style="min-height:56px">رجوع</button></div>';
-  const q=document.getElementById('k-qty');if(q)q.focus();
+  const q=document.getElementById('k-qty');if(q&&!/iPad|iPhone|iPod/.test(navigator.userAgent)&&!(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))q.focus();
 }
 /* تحديث الأزرار في مكانها من غير ما نعيد رسم الشاشة (بيمنع الوميض والتعليق وضياع الكمية) */
 function pressOnly(box,btn){document.querySelectorAll(box+' .chip').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)))}
