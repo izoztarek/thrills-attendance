@@ -167,11 +167,35 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // المخزون والصلاحية: للمدير بس. سجل الحركات ثابت (إضافة فقط)
-    match /inv_batches/{id} { allow read, write: if isAdmin(); }
+    // المخزون: الباريستا (من التابلت) بيسجّل استلام وهدر، والمدير بس هو اللي يقرا الحركات ويصحّح. سجل الحركات ثابت
+    match /inv_batches/{id} {
+      allow read: if true;
+      allow create: if isAdmin() || (
+        request.resource.data.keys().hasOnly(['ingId','name','qty','qtyLeft','open','recv','exp','byId','byName','ts'])
+        && request.resource.data.ingId is string && request.resource.data.name is string && request.resource.data.name.size() < 80
+        && request.resource.data.qty is number && request.resource.data.qty > 0 && request.resource.data.qty < 10000000
+        && request.resource.data.qtyLeft == request.resource.data.qty
+        && request.resource.data.open == true
+        && request.resource.data.byId is string && exists(/databases/$(database)/documents/staff/$(request.resource.data.byId))
+        && request.resource.data.ts == request.time);
+      allow update: if isAdmin() || (
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qtyLeft','open'])
+        && request.resource.data.qtyLeft is number && request.resource.data.qtyLeft >= 0
+        && request.resource.data.qtyLeft < resource.data.qtyLeft
+        && request.resource.data.open == (request.resource.data.qtyLeft > 0));
+      // تراجع عن استلام غلط خلال 4 دقايق
+      allow delete: if isAdmin() || nowMs() - resource.data.ts.toMillis() < 240000;
+    }
     match /inv_cfg/{doc} { allow read, write: if isAdmin(); }
     match /inv_moves/{id} {
-      allow read, create: if isAdmin();
+      allow read: if isAdmin();
+      allow create: if isAdmin() || (
+        request.resource.data.keys().hasOnly(['type','ingId','name','qty','batchId','reason','date','exp','byId','byName','ts'])
+        && request.resource.data.type in ['recv','waste','undo']
+        && request.resource.data.qty is number && request.resource.data.qty > 0
+        && request.resource.data.ingId is string && request.resource.data.name is string && request.resource.data.name.size() < 80
+        && request.resource.data.byId is string && exists(/databases/$(database)/documents/staff/$(request.resource.data.byId))
+        && request.resource.data.ts == request.time);
       allow update, delete: if false;
     }
 
