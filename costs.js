@@ -13,7 +13,7 @@ const CATS=['ماتشا','V60 / قهوة','وافل','مشروبات خاصة','
 const DEF_CFG={overhead:0,margin:65,low:50,round:1};
 const blank=()=>({id:null,name:'',nick:'',desc:'',cat:'أخرى',pub:false,yield:1,lines:[],steps:'',price:'',margin:'',cost0:0,order:0,status:'done'});
 const C={ings:[],recs:[],cfg:Object.assign({},DEF_CFG),subUid:null,unsubs:[],ok:{i:false,r:false},
-  iq:'',ifilter:'all',rq:'',rcat:'all',draft:null,calc:{A:blank(),B:null},ret:null,sure:null,pendingImport:null};
+  iq:'',ifilter:'all',rq:'',rcat:'all',draft:null,calc:{A:blank(),B:null},ret:null,sure:null,pendingImport:null,sel:null};
 
 /* ---------- helpers ---------- */
 const AR='٠١٢٣٤٥٦٧٨٩';
@@ -194,7 +194,7 @@ function ingList(){
   return list.length?list.map(ingRow).join(''):'<div class="empty">'+(C.ings.length?'مفيش خامة بالشكل ده':'لسه مفيش خامات. ضيف أول خامة، أو استورد المنيو.')+'</div>';
 }
 function fillIngs(){const {$}=T();const el=$('#ing-list');if(el)el.innerHTML=ingList()}
-function importBtns(){return '<button class="btn" data-ca="import">استيراد منيو (ملف)</button><input type="file" id="imp-file" accept=".json,application/json" hidden>'}
+function importBtns(){return '<button class="btn" data-ca="import">استيراد منيو (ملف)</button><button class="btn" data-ca="tpl">نزّل نموذج الملف</button><input type="file" id="imp-file" accept=".json,application/json" hidden>'}
 function tabIngs(){
   sub();if(!(C.ok.i&&C.ok.r))return '<div class="empty cloading">جاري التحميل...</div>';
   return '<h2 style="font-size:1.3rem">الخامات وأسعارها</h2><div id="ing-stats">'+ingStats()+'</div>'+
@@ -346,19 +346,45 @@ function recRows(){
 function recList(){
   const {esc}=T();const rows=recRows();
   if(!rows.length)return '<div class="empty">'+(C.recs.length?'مفيش وصفة بالشكل ده':'لسه مفيش وصفات. دوس "+ وصفة" أو استورد المنيو من الملف.')+'</div>';
-  return rows.map(({r,c})=>'<article class="item rc" data-ca="redit" data-id="'+esc(r.id)+'" role="button" tabindex="0"><div class="who"><span class="av">'+esc(Array.from(r.name)[0]||'؟')+'</span><div><b>'+esc(r.name)+(r.nick?' <small>· '+esc(r.nick)+'</small>':'')+'</b><small>'+esc(r.cat||'')+' · '+(r.lines||[]).length+' مكوّن'+(r.pub?'':' · مخفية عن الباريستا')+'</small></div></div>'+
+  const sm=!!C.sel;
+  return rows.map(({r,c})=>'<article class="item rc'+(sm&&C.sel.has(r.id)?' picked':'')+'" data-ca="'+(sm?'rpick':'redit')+'" data-id="'+esc(r.id)+'" role="button" tabindex="0"><div class="who">'+(sm?'<span class="pk" aria-hidden="true">'+(C.sel.has(r.id)?'✓':'')+'</span>':'')+'<span class="av">'+esc(Array.from(r.name)[0]||'؟')+'</span><div><b>'+esc(r.name)+(r.nick?' <small>· '+esc(r.nick)+'</small>':'')+'</b><small>'+esc(r.cat||'')+' · '+(r.lines||[]).length+' مكوّن'+(r.pub?'':' · مخفية عن الباريستا')+'</small></div></div>'+
     '<div class="st">'+(c.per>0?'<span class="pill">تكلفة '+money(c.per)+'</span>':'')+(n(r.price)>0?'<span class="pill">بيع '+nf(r.price,0)+' ج</span>':'')+mgPill(c.mg)+(c.unpriced?'<span class="pill warn">'+c.unpriced+' بدون سعر</span>':'')+'</div></article>').join('');
+}
+function selBar(){
+  if(!C.sel)return '';
+  const rows=recRows(),n0=C.sel.size,allOn=rows.length>0&&rows.every(x=>C.sel.has(x.r.id));
+  return '<div class="selbar"><button class="btn sm" data-ca="rpickall">'+(allOn?'إلغاء تحديد الكل':'تحديد الكل ('+rows.length+')')+'</button><span class="muted">'+n0+' محددة</span>'+
+    '<button class="btn bad sm" data-ca="rdelsel"'+(n0?'':' disabled')+'>'+(C.sure==='rdelsel'?'دوس تاني للتأكيد: حذف '+n0:'حذف المحدد')+'</button><button class="btn sm" data-ca="rselmode">خلصت</button></div>';
+}
+function fillSel(){const {$}=T();const b=$('#rec-sel');if(b)b.innerHTML=selBar()}
+async function delSelected(){
+  const {S,wr,toast,$}=T();const ids=Array.from(C.sel||[]);if(!ids.length)return;
+  if(C.sure!=='rdelsel'){C.sure='rdelsel';fillSel();return}
+  C.sure=null;let ok=true;
+  for(let i=0;i<ids.length&&ok;i+=200){
+    const b=S.db.batch();ids.slice(i,i+200).forEach(id=>{b.delete(S.db.doc('recipes/'+id));b.delete(S.db.doc('recipebook/'+id))});
+    ok=await wr(()=>b.commit());
+  }
+  if(ok){C.recs=C.recs.filter(r=>!C.sel.has(r.id));toast('اتحذفت '+ids.length+' وصفة');C.sel=null;if(S.tab==='recs')$('#abody').innerHTML=tabRecs()}
+}
+function downloadTpl(){
+  const tpl={_note:'املا الملف ده وارفعه من زرار "استيراد منيو". id لازم يكون فريد وانجليزي بدون مسافات. kind: w وزن أو v سائل أو p قطعة. buyUnit: kg g l ml pc. unit في المكوّنات: g kg ml l pc. احذف الأمثلة واكتب وصفاتك.',
+    ingredients:[{id:'milk',name:'لبن',kind:'v',buyUnit:'l',buyQty:1},{id:'sugar',name:'سكر',kind:'w',buyUnit:'kg',buyQty:1}],
+    recipes:[{id:'r_sample',name:'اسم الوصفة',nick:'',desc:'',cat:'مشروبات',status:'done',pub:true,yield_:1,price:0,steps:'الخطوات هنا',
+      lines:[{ref:'milk',nameText:'لبن',qty:200,unit:'ml',note:''},{ref:'sugar',nameText:'سكر',qty:10,unit:'g',note:''}]}]};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(tpl,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='thrills-menu-template.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
 function fillRecs(){
   const {$}=T();const el=$('#rec-list');if(!el)return;
   const a=document.activeElement;if(a&&a.id==='rec-q'){el.innerHTML=recList();return}
-  el.innerHTML=recList();const top=$('#rec-top');if(top)top.innerHTML=recsTop(C.recs.map(r=>({r,c:calc(r)})));
+  fillSel();el.innerHTML=recList();const top=$('#rec-top');if(top)top.innerHTML=recsTop(C.recs.map(r=>({r,c:calc(r)})));
 }
 function tabRecs(){
   sub();if(!(C.ok.i&&C.ok.r))return '<div class="empty cloading">جاري التحميل...</div>';
   const {esc}=T();const cs=[];C.recs.forEach(r=>{if(r.cat&&cs.indexOf(r.cat)<0)cs.push(r.cat)});
   return '<h2 style="font-size:1.3rem">الوصفات والتسعير</h2><div id="rec-top">'+recsTop(C.recs.map(r=>({r,c:calc(r)})))+'</div>'+
-    '<div class="ctrl"><button class="btn pri" data-ca="rnew">+ وصفة</button>'+importBtns()+'<button class="btn" data-ca="rcfg">إعدادات التسعير</button></div>'+
+    '<div class="ctrl"><button class="btn pri" data-ca="rnew">+ وصفة</button>'+importBtns()+'<button class="btn" data-ca="rcfg">إعدادات التسعير</button><button class="btn" data-ca="rselmode">تحديد وحذف</button></div><div id="rec-sel">'+selBar()+'</div>'+
     '<label class="search" style="max-width:none"><input id="rec-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على وصفة" value="'+esc(C.rq)+'"></label>'+
     '<div class="chips">'+['all'].concat(cs).map(c=>'<button class="chip" data-ca="rcat" data-c="'+esc(c)+'" aria-pressed="'+(C.rcat===c)+'">'+(c==='all'?'الكل':esc(c))+'</button>').join('')+'</div>'+
     '<div class="list" id="rec-list">'+recList()+'</div>';
@@ -538,7 +564,7 @@ async function importGo(){
 document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-ca]');if(!el)return;
   const t=T();if(!t)return;const {S,$}=t;const a=el.dataset.ca,k=el.dataset.k;
-  if(a!=='idel'&&a!=='rdel')C.sure=null;
+  if(a!=='idel'&&a!=='rdel'&&a!=='rdelsel')C.sure=null;
   switch(a){
     case 'iadd':C.ret=null;openIng(null);break;
     case 'iedit':C.ret=null;openIng(el.dataset.id);break;
@@ -549,6 +575,11 @@ document.addEventListener('click',async e=>{
     case 'ifilter':C.ifilter=el.dataset.f;S.tab==='ings'&&($('#abody').innerHTML=tabIngs());break;
     case 'import':{const f=$('#imp-file');if(f)f.click()}break;
     case 'importgo':await importGo();break;
+    case 'tpl':downloadTpl();break;
+    case 'rselmode':C.sel=C.sel?null:new Set();C.sure=null;S.tab==='recs'&&($('#abody').innerHTML=tabRecs());break;
+    case 'rpick':{const id=el.dataset.id;C.sel.has(id)?C.sel.delete(id):C.sel.add(id);C.sure=null;fillSel();$('#rec-list').innerHTML=recList()}break;
+    case 'rpickall':{const rows=recRows();const allOn=rows.every(x=>C.sel.has(x.r.id));rows.forEach(x=>allOn?C.sel.delete(x.r.id):C.sel.add(x.r.id));C.sure=null;fillSel();$('#rec-list').innerHTML=recList()}break;
+    case 'rdelsel':await delSelected();break;
     case 'rnew':openRecipe(null);break;
     case 'redit':openRecipe(el.dataset.id);break;
     case 'rsave':await saveRecipe();break;

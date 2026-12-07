@@ -573,3 +573,10 @@ input[type=date]::-webkit-date-and-time-value{text-align:center;min-width:0}
 #ck-box{width:100%;display:flex;flex-direction:column;gap:8px}
 
 .line .geo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}
+
+/* تحديد الوصفات للحذف */
+.selbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--surface2);border-radius:20px;padding:10px 12px;margin:8px 0}
+.selbar .muted{flex:1;min-width:60px}
+.item.picked{outline:3px solid var(--accent);outline-offset:-3px}
+.pk{width:26px;height:26px;border-radius:9px;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;color:var(--acc-t);background:var(--surface);flex:none}
+.item.picked .pk{background:var(--accent-soft);border-color:var(--accent)}
