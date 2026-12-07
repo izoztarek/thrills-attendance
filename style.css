@@ -547,3 +547,21 @@ body:has(#modal:not([hidden])){overflow:hidden}
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;inline-size:100%;max-inline-size:100%;min-width:0;min-height:52px;direction:ltr;text-align:center;overflow:hidden}
 input[type=date]::-webkit-date-and-time-value{text-align:center;min-width:0}
 #k-datewrap{min-width:0;max-width:100%;overflow:hidden;border-radius:20px}
+
+
+/* ===== شاشة الكشك المبسّطة: زرار الخدمات + مرايا المدير ===== */
+.svcbtn{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:12px 16px;border-radius:24px;border:1.5px solid var(--line);background:var(--surface);box-shadow:var(--pop);text-align:start;transition:transform .14s cubic-bezier(.3,1.4,.5,1)}
+.svcbtn:active{transform:scale(.98)}
+.svcbtn svg{box-sizing:content-box;flex:none;padding:12px;border-radius:18px;color:var(--ink);background:color-mix(in srgb,var(--peach) 55%,var(--surface));transform:rotate(-4deg)}
+.svcbtn span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.svcbtn b{font-family:var(--f-display);font-size:1.15rem}
+.svcbtn small{color:var(--muted);font-size:.8rem;line-height:1.35}
+.dock{margin-top:8px}
+.dock>#presence:empty{display:none}
+.dock-row.svc{grid-template-columns:repeat(2,1fr)}
+@media (min-width:480px){.dock-row.svc{grid-template-columns:repeat(3,1fr)}}
+.tile.mir{cursor:default}
+.tile.mir:hover{transform:none;border-color:var(--line)}
+.tile.mir:active{transform:none}
+.tile.mir.in:hover{border-color:var(--mint)}
+.mirbar{display:flex;gap:8px;flex-wrap:wrap}

@@ -42,9 +42,9 @@ const S={db:null,auth:null,fbUser:null,isAdmin:false,alerts:[],sent:new Set(),cf
   adm:{until:0,keep:false,date:dkey(Date.now()),branch:'all'},rep:{from:'',to:'',branch:'all',recs:null,loading:false},draft:null,today:dkey(Date.now())};
 try{const b=localStorage.getItem('thrills.branch');if(b)S.branch=b}catch(e){}
 (function(){
-  const H=location.hash.replace('#','');let M=(H==='me'||H==='order'||H==='factory'||H==='recipes')?H:null;
+  const H=location.hash.replace('#','');let M=(H==='me'||H==='order'||H==='factory'||H==='recipes'||H==='manager')?H:null;
   try{if(H==='home')localStorage.removeItem('thrills.mode');else if(M)localStorage.setItem('thrills.mode',M);else M=localStorage.getItem('thrills.mode')}catch(e){}
-  S.meMode=(M==='me');
+  S.meMode=(M==='me');S.mgr=(M==='manager');
   if(M==='order'||M==='factory'||M==='recipes')S.view=M;
 })();
 S.me=null;S.meSearch='';S.meBusy=false;
@@ -141,7 +141,7 @@ function inval(kind){
   if(S.view==='kiosk'){if(kind==='cfg')render();else fillGrid()}
   else if(S.view==='me')render();
   else if(S.view==='admin'){
-    const deps={home:['cfg','staff','att'],today:['cfg','staff','att'],report:['cfg','staff'],staff:['cfg','staff'],alerts:['alerts','cfg'],ledger:['swapreqs','pub','staff'],settings:[]}[S.tab]||[];
+    const deps={home:['cfg','staff','att'],mirror:['cfg','staff','att'],today:['cfg','staff','att'],report:['cfg','staff'],staff:['cfg','staff'],alerts:['alerts','cfg'],ledger:['swapreqs','pub','staff'],settings:[]}[S.tab]||[];
     if(deps.indexOf(kind)>=0)adminBody();
   }
 }
@@ -156,6 +156,12 @@ function render(){
   if((S.view==='order'||S.view==='factory')&&window.ThrillsOrders){window.ThrillsOrders.render();return}
   if(S.view==='recipes'&&window.ThrillsBook){window.ThrillsBook.render();return}
   if(S.meMode){S.view='me';meRender();return}
+  if(S.mgr&&!(S.view==='admin'&&S.isAdmin)){
+    if(S.isAdmin){enterAdmin();return}
+    setApp(head(false,'دخول المدير').replace(/<div class="clock">.*?<\/div>/,'')+'<div class="sec" style="max-width:420px;margin:12vh auto 0;text-align:center"><h2>أهلاً يا مدير</h2><small class="muted">سجّل دخولك عشان تفتح لوحة التحكم.</small><div class="actions" style="justify-content:center"><button class="btn pri lg" data-act="admin-login">دخول</button></div></div>');
+    if(!S.mgrAsked){S.mgrAsked=true;if(!document.querySelector('#modal .sheet'))adminLogin()}
+    return;
+  }
   if(S.view==='admin'&&S.isAdmin){
     const sec=SECT.find(x=>x[2].indexOf(S.tab)>=0)||SECT[0];
     setApp(adminShell(sec));
@@ -168,11 +174,11 @@ function render(){
     ['all'].concat(brs.map(b=>b.id)).map(id=>'<button class="chip" data-act="chip" data-b="'+esc(id)+'" aria-pressed="'+(S.branch===id)+'">'+(id==='all'?'كل الفروع':esc(brName(id)))+'</button>').join('')+'</div>':'<span></span>';
   setApp(head()+'<div class="bar">'+chips+'<label class="search"><input id="q" class="inp" type="search" placeholder="دوّر على اسمك" autocomplete="off" value="'+esc(S.search)+'"></label></div>'+
     (window.ThrillsX?window.ThrillsX.bestBanner():'')+'<div class="grid" id="grid"></div><div class="dock"><span id="presence" class="muted"></span><nav class="dock-row" aria-label="اختصارات">'+
-      (isStandalone()?'':dk('install','download','ثبّت التطبيق'))+dk('ba-open','book','وصفات الباريستا')+dk('who-swap','swap','بدّل شيفت')+dk('who-rec','rec','سجلي')+dk('who-inv','stock','استلام خامات')+dk('oa-open','box','طلب نواقص')+dk('aa-open','check','تقفيل اليوم')+dk('admin','lock','دخول المدير')+'</nav></div>');
+      '<button class="svcbtn" data-act="svc"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg><span><b>الخدمات</b><small>بدّل شيفت · سجلي · استلام خامات · طلب نواقص · وصفات · تقفيل</small></span></button></nav></div>');
   fillGrid();tick();
 }
-const SECT=[['home','الرئيسية',['home']],['att','الحضور',['today','report','staff','ledger','alerts']],['ord','الطلبات',['orders','oset']],['inv','المخزون والتكلفة',['stock','expiry','moves','ings','recs','calc']],['pay','المالية',['payroll','payset','closes','exps','pnl']],['cfg','الإعدادات',['settings']]];
-const TABN={home:'الرئيسية',moves:'الحركات',today:'اليوم',report:'التقارير',staff:'الموظفين',alerts:'التنبيهات',ledger:'السجل',orders:'الطلبات',oset:'الأطعمة',ings:'الخامات',recs:'الوصفات',calc:'حاسبة كوست',stock:'المخزون',expiry:'الصلاحية',payroll:'كشف الشهر',payset:'المرتبات والقواعد',closes:'التقفيلات',exps:'المصروفات',pnl:'ملخص الشهر',settings:'الإعدادات'};
+const SECT=[['home','الرئيسية',['home','mirror']],['att','الحضور',['today','report','staff','ledger','alerts']],['ord','الطلبات',['orders','oset']],['inv','المخزون والتكلفة',['stock','expiry','moves','ings','recs','calc']],['pay','المالية',['payroll','payset','closes','exps','pnl']],['cfg','الإعدادات',['settings']]];
+const TABN={home:'الرئيسية',mirror:'شاشة الكشك',moves:'الحركات',today:'اليوم',report:'التقارير',staff:'الموظفين',alerts:'التنبيهات',ledger:'السجل',orders:'الطلبات',oset:'الأطعمة',ings:'الخامات',recs:'الوصفات',calc:'حاسبة كوست',stock:'المخزون',expiry:'الصلاحية',payroll:'كشف الشهر',payset:'المرتبات والقواعد',closes:'التقفيلات',exps:'المصروفات',pnl:'ملخص الشهر',settings:'الإعدادات'};
 function head(admin,sub){
   return '<header class="top"><div class="brand"><span class="logo">Thrills</span><span class="sub">'+(sub||(admin?'لوحة المدير':'الحضور والانصراف'))+'</span></div>'+
     (admin?'<button class="btn" data-act="logout">خروج</button>':'<div class="clock"><b id="clk"></b><span id="dt"></span></div>')+'</header>';
@@ -239,7 +245,12 @@ function fillGrid(){
     const o=openRec(s.id),l=lastClosedToday(s.id);let cls='',txt='لسه ماسجلش حضور';
     if(o){cls='in';txt='حاضر من '+fmtT(o.inAt)}else if(l){txt='انصرف '+fmtT(l.outAt)}
     return '<button class="tile '+cls+'" data-act="pick" data-id="'+esc(s.id)+'"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><span class="tname">'+esc(s.name)+'</span><span class="tst num">'+txt+'</span></button>';
-  }).join(''):'<div class="empty">'+(S.staff.length?'مفيش حد بالاسم ده.':'لسه مفيش موظفين. المدير يضيفهم من "دخول المدير".')+'</div>';
+  }).join(''):'<div class="empty">'+(S.staff.length?'مفيش حد بالاسم ده.':'لسه مفيش موظفين. المدير يضيفهم من لوحته.')+'</div>';
+}
+
+/* ---------- خدمات الكشك: كل الاختصارات في مكان واحد ---------- */
+function svcOpen(){
+  openModal('<h2>الخدمات</h2><nav class="dock-row svc" aria-label="الخدمات">'+(isStandalone()?'':dk('install','download','ثبّت التطبيق'))+dk('ba-open','book','وصفات الباريستا')+dk('who-swap','swap','بدّل شيفت')+dk('who-rec','rec','سجلي')+dk('who-inv','stock','استلام خامات')+dk('oa-open','box','طلب نواقص')+dk('aa-open','check','تقفيل اليوم')+'</nav><div class="actions"><button class="btn" data-act="close">رجوع</button></div>');
 }
 
 /* ---------- PIN pad ---------- */
@@ -513,7 +524,7 @@ function tabAlerts(){
 
 function adminBody(){
   const el=$('#abody');if(!el)return;
-  el.innerHTML={home:()=>window.ThrillsHome.tab(),moves:()=>window.ThrillsStock.tab('moves'),today:tabToday,report:tabReport,staff:tabStaff,alerts:tabAlerts,ledger:()=>window.ThrillsX.tabLedger(),settings:tabSettings,orders:()=>window.ThrillsOrders.tabOrders(),oset:()=>window.ThrillsOrders.tabOset(),ings:()=>window.ThrillsCost.tab('ings'),recs:()=>window.ThrillsCost.tab('recs'),calc:()=>window.ThrillsCost.tab('calc'),stock:()=>window.ThrillsStock.tab('stock'),expiry:()=>window.ThrillsStock.tab('expiry'),payroll:()=>window.ThrillsPay.tab('payroll'),payset:()=>window.ThrillsPay.tab('payset'),closes:()=>window.ThrillsAcct.tab('closes'),exps:()=>window.ThrillsAcct.tab('exps'),pnl:()=>window.ThrillsAcct.tab('pnl')}[S.tab]();
+  el.innerHTML={home:()=>window.ThrillsHome.tab(),mirror:tabMirror,moves:()=>window.ThrillsStock.tab('moves'),today:tabToday,report:tabReport,staff:tabStaff,alerts:tabAlerts,ledger:()=>window.ThrillsX.tabLedger(),settings:tabSettings,orders:()=>window.ThrillsOrders.tabOrders(),oset:()=>window.ThrillsOrders.tabOset(),ings:()=>window.ThrillsCost.tab('ings'),recs:()=>window.ThrillsCost.tab('recs'),calc:()=>window.ThrillsCost.tab('calc'),stock:()=>window.ThrillsStock.tab('stock'),expiry:()=>window.ThrillsStock.tab('expiry'),payroll:()=>window.ThrillsPay.tab('payroll'),payset:()=>window.ThrillsPay.tab('payset'),closes:()=>window.ThrillsAcct.tab('closes'),exps:()=>window.ThrillsAcct.tab('exps'),pnl:()=>window.ThrillsAcct.tab('pnl')}[S.tab]();
 }
 function branchChips(cur,act){
   const brs=S.cfg.branches||[];if(brs.length<2)return '';
@@ -543,6 +554,23 @@ function dayRows(k,branch){
   const c={in:0,done:0,late:0,absent:0};
   rows.forEach(x=>{if(x.status==='in')c.in++;if(x.status==='done')c.done++;if(x.status==='absent')c.absent++;if(x.rs[0]&&x.rs[0].lateMin>0)c.late++});
   return {rows,c};
+}
+/* ---------- مرايا شاشة الكشك للمدير: نفس شاشة الموظفين بس للعرض ---------- */
+function tabMirror(){
+  const {rows,c}=dayRows(S.today,'all');const brs=S.cfg.branches||[];
+  const tiles=rows.filter(x=>x.status!=='off'||x.rs.length).map(x=>{
+    const st=x.st,o=openRec(st.id),l=lastClosedToday(st.id);let cls='',txt='لسه ماسجلش حضور',pill='';
+    if(o){cls='in';txt='حاضر من '+fmtT(o.inAt);if(o.lateMin>0)pill='<span class="pill warn">متأخر '+fmtDur(o.lateMin)+'</span>'}
+    else if(l){txt='انصرف '+fmtT(l.outAt)}
+    else if(x.status==='absent')pill='<span class="pill bad">غايب</span>';
+    else if(x.status==='off')pill='<span class="pill">إجازة</span>';
+    const br=brs.length>1&&st.branch?'<small class="muted">'+esc(brName(st.branch))+'</small>':'';
+    return '<div class="tile mir '+cls+'"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><span class="tname">'+esc(st.name)+'</span><span class="tst num">'+txt+'</span>'+br+pill+'</div>';
+  }).join('');
+  return '<section class="sec"><h3>اللي شايفه الموظفين على الكشك</h3><small class="muted">نفس الشاشة الرئيسية للموظفين (للعرض بس): مين جوه ومين خلّص ومين لسه. بتتحدّث لوحدها.</small>'+
+    '<div class="mirbar"><span class="pill ok">جوه '+c.in+'</span><span class="pill">خلصوا '+c.done+'</span><span class="pill warn">متأخرين '+c.late+'</span><span class="pill bad">غايبين '+c.absent+'</span></div></section>'+
+    '<div class="grid mirgrid">'+(tiles||'<div class="empty">لسه مفيش موظفين.</div>')+'</div>'+
+    (window.ThrillsX?window.ThrillsX.bestBanner():'');
 }
 function tabToday(){
   const k=S.adm.date,{rows,c}=dayRows(k,S.adm.branch);
@@ -922,6 +950,7 @@ document.addEventListener('click',async e=>{
     case 'pick':pick(t.dataset.id);break;
     case 'chip':S.branch=t.dataset.b;try{localStorage.setItem('thrills.branch',S.branch)}catch(x){}render();break;
     case 'admin-login':adminLogin();break;
+    case 'svc':svcOpen();break;
     case 'install':installApp();break;
     case 'test-alert':testAlert();break;
     case 'copy-topic':copyTopic();break;
