@@ -161,6 +161,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // سجل التدقيق: المدير بس يقرا ويضيف، ومحدش يعدّل أو يمسح (سجل ثابت)
+    match /audit/{id} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
     // المرتبات: كلها للمدير بس (مرتبات، بنود، قواعد، شهور مقفولة)
     match /pay/{id} { allow read, write: if isAdmin(); }
     match /payitems/{id} { allow read, write: if isAdmin(); }

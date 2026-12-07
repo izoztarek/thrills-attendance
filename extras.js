@@ -146,7 +146,21 @@ function tabLedger(){
     '<label class="f">ملاحظة (اختياري)<input id="xb-note" class="inp" autocomplete="off" placeholder="مثلاً: ولا يوم تأخير وعمل ممتاز"></label>'+
     '<div class="actions"><button class="btn pri" data-xa="best-set">اعتمد الموظف المثالي</button>'+(best?'<button class="btn bad" data-xa="best-clear">شيل</button>':'')+'<button class="btn" data-xa="pub-now">نشر سجل الباريستا</button></div>'+
     '<small>"نشر سجل الباريستا" بيحدّث شاشة "سجلي" عند الموظفين (حضور وتأخير ومكافآت وجزاءات من غير مرتبات).</small></section>';
-  return '<div class="actions"><button class="btn pri" data-xa="fin-open">+ تسجيل بند مالي</button><button class="btn" data-act="swap-open">تبديل شيفت (مدير)</button></div>'+idl+swaps+fin;
+  return '<div class="actions"><button class="btn pri" data-xa="fin-open">+ تسجيل بند مالي</button><button class="btn" data-act="swap-open">تبديل شيفت (مدير)</button></div>'+idl+swaps+fin+auditBox();
+}
+/* سجل تدقيق الحضور: كل تعديل/حذف/تسجيل يدوي من المدير */
+let AUD=null,audBusy=false;
+const AL={create:'تسجيل يدوي',edit:'تعديل',delete:'حذف','fix-forgot':'قفل نسيان انصراف'};
+function auditLoad(){
+  const t=T();if(audBusy)return;audBusy=true;
+  t.S.db.collection('audit').orderBy('ts','desc').limit(40).get().then(q=>{AUD=t.mapDocs(q);audBusy=false;if(t.S.view==='admin'&&t.S.tab==='ledger')t.adminBody()}).catch(()=>{AUD=[];audBusy=false});
+}
+function auditBox(){
+  const t=T(),{esc,fmtT,fmtDate}=t;if(AUD===null)auditLoad();
+  const tm=r=>r&&r.inAt?fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):'—'):'—';
+  return '<section class="sec"><h3>سجل تعديلات الحضور</h3>'+(AUD===null?'<div class="empty">بيحمّل…</div>':AUD.length?'<div class="list">'+AUD.map(a=>
+    '<article class="item"><div class="who" style="flex:1 1 240px"><div><b>'+esc(a.name||'')+' · '+esc(AL[a.action]||a.action)+'</b><small>يوم '+esc(a.date||'')+(tsMs(a.ts)?' · اتعمل '+esc(fmtDate(t.dkey(tsMs(a.ts))))+' '+esc(fmtT(tsMs(a.ts))):'')+'</small></div></div>'+
+    '<div class="tm"><small>قبل: '+esc(tm(a.before))+'</small><small>بعد: '+esc(a.after?tm(a.after):'اتحذف')+'</small></div></article>').join('')+'</div>':'<div class="empty">مفيش تعديلات لسه.</div>')+'<small>السجل ثابت: محدش يقدر يعدّله أو يمسحه.</small></section>';
 }
 async function bestSet(){
   const t=T(),{S,wr,toast}=t,id=document.getElementById('xb-st').value;if(!id)return toast('اختار الموظف');

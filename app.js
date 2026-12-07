@@ -312,10 +312,12 @@ function swapAsk(st,own,alt){
   $('#sa-yes').onclick=()=>{closeModal();punchIn(st,alt,true)};
   $('#sa-no').onclick=()=>{closeModal();punchIn(st,own,false)};
 }
+let punching=false;
 async function punchIn(st,sh,swapped){
+  if(punching)return;punching=true;setTimeout(()=>{punching=false},4000);
   const inAt=Date.now(),start=sh?sh.start:null;
   const rec={staffId:st.id,name:st.name,branch:devBranch(st),date:dkey(inAt),inAt,outAt:null,shiftId:sh?sh.id:null,shiftStart:start,lateMin:lateOf(inAt,start,S.cfg.grace||0),manual:false,ts:firebase.firestore.FieldValue.serverTimestamp()};
-  const ref=S.db.doc('attendance/'+st.id+'_'+inAt);
+  const ref=S.db.doc('attendance/'+st.id+'_'+(Math.floor(inAt/300000)*300000));/* نفس الدوا ٥ دقايق = نفس المستند، فمستحيل يتكرر الحضور */
   if(!(await wr(()=>ref.set(rec))))return showResult({kind:'err'});
   showResult({kind:'in',st,rec,undo:()=>ref.delete()});
   afterIn(st,rec);
@@ -524,6 +526,12 @@ function dayStatus(st,rs,k){
   if(k===S.today&&!shiftPassed(st))return 'wait';
   return 'absent';
 }
+async function fixForgot(r){
+  const outAt=shiftEndOf(r)||(r.inAt+hoursOf(r)*3600e3);
+  if(!(await wr(()=>S.db.doc('attendance/'+r.id).update({outAt,manual:true,fixed:true}))))return;
+  auditLog('fix-forgot',r,snap(r),{inAt:r.inAt,outAt});S.dayCache={};adminBody();toast('اتقفل عند '+fmtT(outAt));
+}
+const forgotList=()=>S.att.filter(r=>!r.outAt&&Date.now()-r.inAt>=OPEN_MAX).sort((a,b)=>b.inAt-a.inAt);
 function tabToday(){
   const k=S.adm.date,recs=recordsFor(k);
   const staff=S.staff.filter(s=>s.active!==false&&(S.adm.branch==='all'||s.branch===S.adm.branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
@@ -541,6 +549,7 @@ function tabToday(){
   return '<div class="ctrl"><button class="btn sm" data-act="d-prev">اليوم اللي قبله</button><label class="f" style="flex:0 1 170px"><input id="adate" class="inp" type="date" value="'+k+'"></label>'+
     '<button class="btn sm" data-act="d-next">اليوم اللي بعده</button>'+(k!==S.today?'<button class="btn sm" data-act="d-today">النهارده</button>':'')+
     '<button class="btn sm" data-act="swap-open" style="margin-inline-start:auto">تبديل شيفت</button><button class="btn sm" data-xa="fin-open">+ بند مالي</button><button class="btn sm pri" data-act="rec-new">+ تسجيل يدوي</button></div>'+
+    (function(){const fl=forgotList();return fl.length?'<div class="best" style="background:var(--warn-bg,#FFF3D6);color:inherit"><b>'+fl.length+' تسجيل حضور من غير انصراف</b><small class="muted">'+fl.slice(0,5).map(r=>esc(r.name)+' ('+esc(r.date)+')').join('، ')+'</small><div class="actions">'+fl.slice(0,5).map(r=>'<button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفل '+esc(r.name.split(' ')[0])+' '+esc(r.date.slice(5))+'</button>').join('')+'</div></div>':''})()+
     '<h2 style="font-size:1.3rem">'+esc(fmtDate(k))+'</h2>'+branchChips(S.adm.branch,'a-chip')+
     (function(){const exp=rows.filter(x=>x.status!=='off'&&x.status!=='future').length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
       return '<section class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>نسبة الحضور</b><small class="muted">'+pr+' من '+exp+' موظف متوقع النهارده</small></div></div>'+
@@ -550,13 +559,18 @@ function tabToday(){
       const st=x.st,rr=x.rs[0],sh=(rr&&shiftAt(rr.shiftId,k))||shiftOn(st,k),swNote=rr&&rr.shiftId&&rr.shiftId!==shiftIdOn(st,k)?'بدّل الشيفت':'';
       return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><b>'+esc(st.name)+'</b><small>'+
         esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):'',swapOf(st,k)?'تبديل مع '+swapOf(st,k).with:'',swNote].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
-        (x.rs.length?x.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):(Date.now()-r.inAt>=OPEN_MAX?'<span class="pill bad">نسي الانصراف</span>':'لسه'))+'</span>'+
+        (x.rs.length?x.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):(Date.now()-r.inAt>=OPEN_MAX?'<span class="pill bad">نسي الانصراف</span> <button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفله عند نهاية الشيفت</button>':'لسه'))+'</span>'+
           (r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+(r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+
           (r.manual?'<small>(يدوي)</small>':'')+clockFlag(r)+'<button class="btn sm" data-act="rec-edit" data-id="'+esc(r.id)+'">تعديل</button></div>').join(''):
           (st.orphan?'':'<div><button class="btn sm" data-act="rec-new" data-staff="'+esc(st.id)+'">سجّل يدوي</button></div>'))+'</div></article>';
     }).join(''):'<div class="empty">مفيش موظفين متسجلين لسه. ضيفهم من تبويب "الموظفين".</div>')+'</div>';
 }
 
+/* سجل تدقيق: كل تعديل/حذف/تسجيل يدوي من المدير بيتسجل (مين، إيه، قبل وبعد) */
+const snap=r=>r?{inAt:r.inAt||null,outAt:r.outAt||null}:null;
+function auditLog(action,rec,before,after){
+  try{S.db.collection('audit').add({action,recId:rec.id||'',staffId:rec.staffId||'',name:rec.name||'',date:rec.date||'',before:before||null,after:after||null,by:(S.fbUser&&S.fbUser.uid)||'',ts:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{})}catch(e){}
+}
 /* records */
 function recModal(rec,staffId){
   const isNew=!rec;
@@ -582,12 +596,12 @@ function recModal(rec,staffId){
     const data={staffId:sid,name:s.name,branch:rec?rec.branch:s.branch,date:d,inAt,outAt,shiftId:shiftIdOn(s,d),shiftStart:start||null,lateMin:lateOf(inAt,start,S.cfg.grace||0),manual:true};if(rec&&rec.earlyLeave)data.earlyLeave=rec.earlyLeave;
     const id=isNew?sid+'_'+inAt:rec.id;
     $('#r-save').disabled=true;
-    if(await wr(()=>S.db.doc('attendance/'+id).set(data))){S.dayCache={};closeModal();adminBody();toast('اتحفظ')}else $('#r-save').disabled=false;
+    if(await wr(()=>S.db.doc('attendance/'+id).set(data))){auditLog(isNew?'create':'edit',Object.assign({id},data),snap(rec),snap(data));S.dayCache={};closeModal();adminBody();toast('اتحفظ')}else $('#r-save').disabled=false;
   };
   const del=$('#r-del');
   if(del)del.onclick=async()=>{
     if(del.dataset.sure!=='1'){del.dataset.sure='1';del.textContent='اضغط تاني للتأكيد';return}
-    if(await wr(()=>S.db.doc('attendance/'+rec.id).delete())){S.dayCache={};closeModal();adminBody();toast('اتحذف')}
+    if(await wr(()=>S.db.doc('attendance/'+rec.id).delete())){auditLog('delete',rec,snap(rec),null);S.dayCache={};closeModal();adminBody();toast('اتحذف')}
   };
 }
 
@@ -920,6 +934,7 @@ document.addEventListener('click',async e=>{
     case 'swap-open':swapModal();break;
     case 'swap-go':await swapGo();break;
     case 'swap-cancel':await swapCancel(t.dataset.d,t.dataset.a,t.dataset.b);break;
+    case 'rec-fix':{const r=(S.att.concat(recordsFor(S.adm.date))).find(x=>x.id===t.dataset.id);if(r)await fixForgot(r)}break;
     case 'rec-edit':{const r=recordsFor(S.adm.date).find(x=>x.id===t.dataset.id);if(r)recModal(r)}break;
     case 'preset':{const p=preset(t.dataset.p);S.rep.from=p[0];S.rep.to=p[1];runReport()}break;
     case 'rep-run':S.rep.from=$('#rfrom').value;S.rep.to=$('#rto').value;runReport();break;
