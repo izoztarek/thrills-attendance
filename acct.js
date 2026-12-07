@@ -7,14 +7,14 @@ const T=()=>window.__T;
 const AR='٠١٢٣٤٥٦٧٨٩';
 const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[٫,]/g,'.'));return isFinite(x)?x:0};
 const r2=x=>Math.round(x*100+(x<0?-1e-9:1e-9))/100;
-const nf=x=>Number(x).toLocaleString('ar-EG-u-nu-latn',{minimumFractionDigits:0,maximumFractionDigits:2});
+const nf=x=>Number(x).toLocaleString(window.TLOC,{minimumFractionDigits:0,maximumFractionDigits:2});
 const money=x=>nf(x)+' ج';
 const sgn=x=>(x>0?'+':x<0?'−':'')+nf(Math.abs(x));
 const pad=x=>String(x).padStart(2,'0');
 const range=m=>{const p=m.split('-').map(Number);return [m+'-01',m+'-'+pad(new Date(p[0],p[1],0).getDate())]};
 const shiftM=(m,d)=>{const p=m.split('-').map(Number);const x=new Date(p[0],p[1]-1+d,1);return x.getFullYear()+'-'+pad(x.getMonth()+1)};
-const fmtMonth=m=>{const p=m.split('-').map(Number);return new Date(p[0],p[1]-1,1).toLocaleDateString('ar-EG-u-nu-latn',{month:'long',year:'numeric'})};
-const dayTxt=k=>new Date(k+'T12:00:00').toLocaleDateString('ar-EG-u-nu-latn',{weekday:'short',day:'numeric',month:'short'});
+const fmtMonth=m=>{const p=m.split('-').map(Number);return new Date(p[0],p[1]-1,1).toLocaleDateString(window.TLOC,{month:'long',year:'numeric'})};
+const dayTxt=k=>new Date(k+'T12:00:00').toLocaleDateString(window.TLOC,{weekday:'short',day:'numeric',month:'short'});
 const DRAW='مسحوبات الشركاء';
 const CATS=['خامات ومشتريات','مصنع','إيجار','كهرباء ومياه وغاز','صيانة','نظافة وأدوات','تسويق','مواصلات ونقل','أخرى'];
 const FROM={drawer:'من الدرج',owner:'شريك دفع من جيبه',bank:'من البنك / انستاباي',credit:'آجل (لسه متدفعش)'};
@@ -305,7 +305,7 @@ function openDetail(id){
     '<div class="sum"><b>عجز '+money(Math.abs(c.diff))+'</b><label class="f">اخصمه من مرتب<select id="cd-who" class="inp">'+active.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===c.byId?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select></label>'+
     '<button class="btn pri" data-aa="short" data-id="'+esc(id)+'">اخصم العجز من المرتب</button></div>':
     c.shortageItem?'<div class="sum"><span class="pill">العجز اتسجّل على المرتب</span><button class="btn sm bad" data-aa="unshort" data-id="'+esc(id)+'">الغي الخصم</button></div>':'';
-  const edits=(c.edits||[]).length?'<h3>التعديلات</h3><div class="list">'+c.edits.map(e=>'<div class="fr"><b>'+esc(e.reason||'')+'</b><small class="muted">'+esc(e.by||'')+' · '+(e.ts?new Date(e.ts).toLocaleDateString('ar-EG-u-nu-latn'):'')+'</small></div>').join('')+'</div>':'';
+  const edits=(c.edits||[]).length?'<h3>التعديلات</h3><div class="list">'+c.edits.map(e=>'<div class="fr"><b>'+esc(e.reason||'')+'</b><small class="muted">'+esc(e.by||'')+' · '+(e.ts?new Date(e.ts).toLocaleDateString(window.TLOC):'')+'</small></div>').join('')+'</div>':'';
   openModal('<div class="pf acf cd"><h2>تقفيل '+esc(dayTxt(c.date))+'</h2><div class="muted">'+esc(c.by||'')+(ts?' · '+t.fmtT(ts):'')+(c.file?' · '+esc(c.file):'')+(c.manualPos?' · الأرقام مدخلة يدوي':'')+'</div>'+
     '<h3>المبيعات</h3><div class="sum">'+row('كاش',money(n(p.cash)))+row('فيزا',money(n(p.card)))+row('محافظ',money(n(p.mobile)))+row('انستاباي / أخرى',money(n(p.custom)))+row('الإجمالي',money(n(p.total)),'big')+
     (p.orders?row('عدد الأوردرات',nf(p.orders)):'')+(n(p.refund)?row('مرتجعات',money(n(p.refund))):'')+(n(p.disc)?row('خصومات',money(n(p.disc))):'')+'</div>'+

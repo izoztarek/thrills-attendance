@@ -4,7 +4,7 @@
 const T=()=>window.__T;
 const AR='٠١٢٣٤٥٦٧٨٩';
 const num=v=>{const x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[٫,]/g,'.'));return isFinite(x)?x:0};
-const nf=x=>Number(x).toLocaleString('ar-EG-u-nu-latn',{maximumFractionDigits:2});
+const nf=x=>Number(x).toLocaleString(window.TLOC,{maximumFractionDigits:2});
 const tsMs=v=>v&&v.toMillis?v.toMillis():(typeof v==='number'?v:0);
 const FT={advance:'سلفة',bonus:'مكافأة',penalty:'جزاء',leave:'إجازة بإذن',absent_ok:'غياب بعذر (معفى)',shortage:'عجز كاشير'};
 const SWD=7;                       // الموظف يقدر يبدّل لحد كام يوم قدّام

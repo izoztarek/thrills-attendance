@@ -8,12 +8,12 @@ const dkey=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMonth()
 const fromKey=k=>{const p=k.split('-').map(Number);return new Date(p[0],p[1]-1,p[2])};
 const addDays=(k,n)=>{const d=fromKey(k);d.setDate(d.getDate()+n);return dkey(d.getTime())};
 const atTime=(k,t)=>{const p=k.split('-').map(Number),q=t.split(':').map(Number);return new Date(p[0],p[1]-1,p[2],q[0],q[1]).getTime()};
-const fmtT=ms=>{const d=new Date(ms);let h=d.getHours();const ap=h<12?'ص':'م';h=h%12||12;return h+':'+pad(d.getMinutes())+' '+ap};
+const fmtT=ms=>{const d=new Date(ms);let h=d.getHours();const ap=window.__lang==='en'?(h<12?'AM':'PM'):(h<12?'ص':'م');h=h%12||12;return h+':'+pad(d.getMinutes())+' '+ap};
 const fmtHM=s=>{const p=s.split(':').map(Number);return ((p[0]%12)||12)+':'+pad(p[1])+' '+(p[0]<12?'ص':'م')};
 const hm=ms=>{const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())};
-const fmtDur=min=>{min=Math.round(min);const h=Math.floor(min/60),m=min%60;if(!h)return m+' د';return h+' س'+(m?' '+m+' د':'')};
-const fmtDate=k=>{try{return fromKey(k).toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'})}catch(e){return k}};
-const fmtDateY=k=>{try{return fromKey(k).toLocaleDateString('ar-EG-u-nu-latn',{day:'numeric',month:'short',year:'numeric'})}catch(e){return k}};
+const fmtDur=min=>{min=Math.round(min);const h=Math.floor(min/60),m=min%60,H=window.__lang==='en'?'h':'س',M=window.__lang==='en'?'m':'د';if(!h)return m+' '+M;return h+' '+H+(m?' '+m+' '+M:'')};
+const fmtDate=k=>{try{return fromKey(k).toLocaleDateString(window.TLOC,{weekday:'long',day:'numeric',month:'long'})}catch(e){return k}};
+const fmtDateY=k=>{try{return fromKey(k).toLocaleDateString(window.TLOC,{day:'numeric',month:'short',year:'numeric'})}catch(e){return k}};
 const norm=s=>String(s||'').toLowerCase().replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[ً-ْ]/g,'').trim();
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -124,9 +124,10 @@ function adminShell(sec){
   const nav=SECT.map(x=>'<button class="nv" role="tab" data-act="tab" data-t="'+x[2][0]+'" aria-selected="'+(x===sec)+'">'+svgI(x[0])+'<span>'+x[1]+'</span></button>').join('');
   return '<div class="shell"><aside class="side"><div class="side-brand">'+lockup()+'<small>لوحة المدير</small></div>'+
     '<nav class="side-nav" role="tablist" aria-label="الأقسام">'+nav+'</nav>'+
+    '<button class="nv lang-nv" data-act="lang"><span>'+(window.__lang==='en'?'عربي':'English')+'</span></button>'+
     '<button class="nv out" data-act="logout">'+svgI('out')+'<span>خروج</span></button></aside>'+
     '<div class="content"><header class="ph"><div>'+((TABN[S.tab]||sec[1])!==sec[1]?'<small class="muted">'+sec[1]+'</small>':'')+'<h1>'+esc(TABN[S.tab]||sec[1])+'</h1></div>'+
-    '<button class="btn sm ph-out" data-act="logout">'+svgI('out',16)+'<span>خروج</span></button></header>'+
+    '<span class="ph-r">'+langBtn()+'</span><button class="btn sm ph-out" data-act="logout">'+svgI('out',16)+'<span>خروج</span></button></header>'+
     (sec[2].length>1?subTabs(sec):'')+
     '<main class="panel" id="abody"></main></div></div>';
 }
@@ -190,11 +191,12 @@ const SECT=[['home','الرئيسية',['home','mirror']],['att','الحضور',
 const TABN={home:'الرئيسية',mirror:'شاشة الكشك',moves:'الحركات',today:'اليوم',report:'التقارير',staff:'الموظفين',alerts:'التنبيهات',ledger:'السجل',orders:'الطلبات',oset:'الأقسام',ings:'الخامات',recs:'الوصفات',calc:'حاسبة كوست',stock:'المخزون',expiry:'الصلاحية',payroll:'كشف الشهر',payset:'المرتبات والقواعد',closes:'التقفيلات',exps:'المصروفات',pnl:'ملخص الشهر',settings:'الإعدادات'};
 const TIDY='<svg class="tidy" viewBox="139 127 317 135" role="img" aria-label="Tidy" fill="currentColor"><path d="M198,127.64q19.35,0,22.07,6.45,1.72,3.96,1.73,7.81v7.49q0,11.46-8.94,18.91-3.93,3.89-9.45,3.89l-.69,14.26q.69,8.29.69,24.16,0,8.81-.32,26.16.32,2.61.32,5.77,0,7.05-4.21,10.46l-5.81,5.93q-3.77,3-11.06,3-20.87,0-23.8-7.13-1.68-8.78-1.68-15.3.68-29.33.68-51.33v-12.58l-.36-2.4q-12.06,0-15.62-4.41-2.05-2.08-2.05-17.35v-.68q0-7.21,3.53-10.53,6.33-6.25,17.75-10.1,3.08-.84,32.77-2.12h1.04Q196.19,128,198,127.64ZM154.81,140.9v12.58q0,4.4,10.85,4.4,6.82,0,6.82,7.18.36,1.48.36,5.4v3.41q0,16.55-.68,57.13,0,13.94,3.4,13.94,5.53,1.37,16.63,2.05,5.45-.96,5.45-4.09,0-5.77-.32-6.45.32-6.33.32-11.22v-5.13q0-18.14-.32-39.42,0-22.44,2.72-22.44,0-.6,2.36-.68h8.86q3.92,0,4.73-6.45v-10.21q0-6.81-7.46-6.81-5.2-.69-9.85-.69-42.19,1.33-42.19,4.45Q155.49,137.85,154.81,140.9Z"/><path d="M257.77,128h.32q10.1,0,13.63,7.45,0,1.48.68,3.08,0,2.49-1.04,53.69.36,24.12.36,36.38v8.85q0,9.94-3.85,15.35l-4.33,4.72q-4.08,3.73-9.53,3.41-1.85.32-3.05.32h-10.21q-9.86,0-13.59-8.17-1.04-4.13-1.36-27.53l.68-74.44q-.36-1.84-.36-3.08.96-4.49,3.41-7.13l4.45-5.49q2.04-5.13,13.58-7.09Q253.61,128,257.77,128ZM255.05,133.76h-3.09q-9.93-.15-10.53,4.09-.32,56.17-.32,78.17,0,27.56,2.04,27.56,2.24,2.37,6.13,2.37h12.58q3.69,0,4.05-5.09,0-6.77.36-10.54-.36-10.7-.68-38.42.68-20.63,1-54.05,0-3.52-9.5-4.45L255.05,133.76Z"/><path d="M301.2,128h2.73q43.55,0,54.76,28.88,7.14,17.39,7.14,30.93v1.72q0,28.13-15.99,48.96-2.96,5.49-10.02,12.86-9.89,10.94-36.57,10.94-17.07,0-20.72-3.76-3.76-3.61-3.76-11.54v-8.18q0-14.02-2.05-71.39,0-11.62-.32-13.94,1.04-8.1,5.09-12.58l3.21-3.97q4.48-4.89,9.05-7.25Q297.24,128,301.2,128ZM291.71,143.62q0,10.1,2.36,81.93v13.95q0,6.81,7.13,6.81,2.29.68,11.26.68h2q23.56,0,31.98-13.63,4.16-4.24,9.17-16.3,4.77-15.79,4.77-27.89,0-21.15-13.58-41.82-14.07-13.58-40.83-13.59h-6.45Q293.11,133.76,291.71,143.62ZM319.59,157.56q9.42,0,13.58,27.21.37,3.52.37,5.77,0,12.18-8.86,31.29,0,.24-2.72,2.72h-2.73q-3.04,0-3.04-33.33v-24.16Q316.19,157.56,319.59,157.56Z"/><path d="M393.55,127.31q10.78,0,14.63,10.54l3.04,8.13q5.21-8.49,8.25-12.18,4.69-6.16,14.55-6.16h6.13q11.34,0,14.94,7.13,0,1.44.68,3.4,0,4.01-11.9,30.61-5.09,12.5-10.17,27.89-2.29,4.44-15.67,38.74-5.45,13.26-7.21,14.94-2.72,4.05-5.01,5.53-2.72,1.76-6.49,3.01-7.45,2.36-17.67,2.36h-1q-8.21,0-10.9-6.81-.68-3.09-.68-3.37,0-3.92,9.54-22.11,4.93-14.67,10.86-26.53v-1q-4.29-9.17-10.18-19.75-4.49-10.82-14.62-26.84-2.69-6.53-2.73-8.86,0-5.08,2.37-6.69,2.52-2.6,6.01-7.21,1.48-3.48,14.42-4.44Q387.9,127.31,393.55,127.31ZM377.25,135.81v1q0,3.61,9.85,19.03,4.41,8.05,8.5,17.71,8.85,14.46,8.85,17.99v.68q0,3.4-6.13,15.66-5.45,15.19-12.22,28.57-1.72,3.29-1.72,4.41v1.36q0,2.8,4.08,3.73h5.09q12.62,0,14.99-3.41,5.08-10.54,23.79-58.45,6.26-18.91,15.63-38.79,2.04-5.24,2.04-7.45,0-4.77-14.62-4.77-6.09,0-8.17,3.41-4.41,10.02-8.5,24.48-1.92,3.52-3.04,4.09-8.38-12.54-13.94-28.25-2.65-3.73-7.82-3.73h-1.72Q377.25,133.08,377.25,135.81Z"/></svg>';
 const shopName=()=>(S.cfg&&S.cfg.shopName)||'Thrills';
+const langBtn=()=>'<button class="btn sm lang" data-act="lang" aria-label="'+(window.__lang==='en'?'العربية':'English')+'">'+(window.__lang==='en'?'عربي':'EN')+'</button>';
 const lockup=()=>'<span class="lock"><span class="logo">'+TIDY+'</span><i class="lk-sep" aria-hidden="true"></i><span class="shop" dir="ltr">'+esc(shopName())+'</span></span>';
 const tidyMark=()=>'<div class="powered"><span class="logo">'+TIDY+'</span><span>منصّة إدارة المحلات</span></div>';
 function head(admin,sub){
   return '<header class="top"><div class="brand">'+lockup()+'<span class="sub">'+(sub||(admin?'لوحة المدير':'الحضور والانصراف'))+'</span></div>'+
-    (admin?'<button class="btn" data-act="logout">خروج</button>':'<div class="clock"><b id="clk"></b><span id="dt"></span></div>')+'</header>';
+    (admin?'<div class="top-r">'+langBtn()+'<button class="btn" data-act="logout">خروج</button></div>':'<div class="top-r">'+langBtn()+'<div class="clock"><b id="clk"></b><span id="dt"></span></div></div>')+'</header>';
 }
 function clockUpdate(){
   const c=$('#clk');if(c){const n=new Date();c.textContent=fmtT(n.getTime());$('#dt').textContent=fmtDate(dkey(n.getTime()))}
@@ -1020,6 +1022,7 @@ document.addEventListener('click',async e=>{
     case 'test-alert':testAlert();break;
     case 'copy-topic':copyTopic();break;
     case 'reset-pw':resetPw();break;
+    case 'lang':window.setLang(window.__lang==='en'?'ar':'en');break;
     case 'logout':logout();break;
     case 'more':S.moreOpen=S.moreOpen===t.dataset.s?null:t.dataset.s;render();break;
     case 'tab':S.tab=t.dataset.t;try{if(S.adm.keep)localStorage.setItem('thrills.admTab',S.tab)}catch(x){}if(S.tab==='settings')S.draft=newDraft(S.cfg);if(S.tab==='oset'&&window.ThrillsOrders)window.ThrillsOrders.resetDraft();render();break;

@@ -8,15 +8,15 @@ const P={pay:{},items:[],months:{},cfg:Object.assign({},DEF),month:'',recs:null,
 const AR='٠١٢٣٤٥٦٧٨٩';
 const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[٫,]/g,'.'));return isFinite(x)?x:0};
 const pad=x=>String(x).padStart(2,'0');
-const nf=(x,d)=>Number(x).toLocaleString('ar-EG-u-nu-latn',{minimumFractionDigits:0,maximumFractionDigits:d==null?2:d});
+const nf=(x,d)=>Number(x).toLocaleString(window.TLOC,{minimumFractionDigits:0,maximumFractionDigits:d==null?2:d});
 const c100=v=>Math.round(v*100+1e-9);                  // الفلوس بالقروش (أعداد صحيحة) عشان مفيش فروق تقريب
 const money=c=>nf(c/100,2)+' ج';
 const sgn=c=>(c>0?'+':c<0?'−':'')+nf(Math.abs(c)/100,2);
 const monthOf=k=>k.slice(0,7);
 const range=m=>{const p=m.split('-').map(Number);return [m+'-01',m+'-'+pad(new Date(p[0],p[1],0).getDate())]};
 const shiftM=(m,d)=>{const p=m.split('-').map(Number);const x=new Date(p[0],p[1]-1+d,1);return x.getFullYear()+'-'+pad(x.getMonth()+1)};
-const fmtMonth=m=>{const p=m.split('-').map(Number);return new Date(p[0],p[1]-1,1).toLocaleDateString('ar-EG-u-nu-latn',{month:'long',year:'numeric'})};
-const payDateTxt=m=>{const p=shiftM(m,1).split('-').map(Number);return new Date(p[0],p[1]-1,P.cfg.payDay).toLocaleDateString('ar-EG-u-nu-latn',{day:'numeric',month:'long'})};
+const fmtMonth=m=>{const p=m.split('-').map(Number);return new Date(p[0],p[1]-1,1).toLocaleDateString(window.TLOC,{month:'long',year:'numeric'})};
+const payDateTxt=m=>{const p=shiftM(m,1).split('-').map(Number);return new Date(p[0],p[1]-1,P.cfg.payDay).toLocaleDateString(window.TLOC,{day:'numeric',month:'long'})};
 const defMonth=()=>{const d=new Date();const m=d.getFullYear()+'-'+pad(d.getMonth()+1);return d.getDate()<=P.cfg.payDay?shiftM(m,-1):m};
 
 /* ---------- pure calculation (بتتختبر لوحدها) ---------- */

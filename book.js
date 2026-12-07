@@ -8,7 +8,7 @@ const B={recs:[],ok:false,subbed:false,q:'',cat:'all',openId:null,scale:1,quiz:n
   learned:new Set()};
 try{B.learned=new Set(JSON.parse(localStorage.getItem('thrills.learned')||'[]'))}catch(e){}
 const saveLearned=()=>{try{localStorage.setItem('thrills.learned',JSON.stringify(Array.from(B.learned)))}catch(e){}};
-const nf=x=>Number(x).toLocaleString('ar-EG-u-nu-latn',{maximumFractionDigits:2});
+const nf=x=>Number(x).toLocaleString(window.TLOC,{maximumFractionDigits:2});
 
 function sub(){
   const {S,mapDocs}=T();if(B.subbed||!S.db)return;B.subbed=true;

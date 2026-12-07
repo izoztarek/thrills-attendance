@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 const T=()=>window.__T;
-const nf=x=>Number(x).toLocaleString('ar-EG-u-nu-latn');
+const nf=x=>Number(x).toLocaleString(window.TLOC);
 
 function items(){
   const t=T(),{S,esc,fmtT,fmtDate}=t;

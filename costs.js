@@ -18,7 +18,7 @@ const C={ings:[],recs:[],cfg:Object.assign({},DEF_CFG),subUid:null,unsubs:[],ok:
 /* ---------- helpers ---------- */
 const AR='٠١٢٣٤٥٦٧٨٩';
 const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[٫,]/g,'.'));return isFinite(x)?x:0};
-const nf=(x,d)=>Number(x).toLocaleString('ar-EG-u-nu-latn',{minimumFractionDigits:0,maximumFractionDigits:d==null?2:d});
+const nf=(x,d)=>Number(x).toLocaleString(window.TLOC,{minimumFractionDigits:0,maximumFractionDigits:d==null?2:d});
 const money=x=>nf(x,2)+' ج';
 const small=x=>nf(x,x>0&&x<1?3:2)+' ج';
 const ceilTo=(x,s)=>s>0?Math.ceil(x/s-1e-9)*s:x;
@@ -209,7 +209,7 @@ function openIng(id,pre){
   const d=g||Object.assign({name:'',kind:'w',buyUnit:'kg',buyQty:1,buyPrice:'',waste:0,note:''},pre||{});
   C.ing={id:g?g.id:null};
   const used=g?C.recs.filter(r=>(r.lines||[]).some(l=>l.type==='ing'&&l.ref===g.id)):[];
-  const hist=g&&(g.history||[]).length?'<div class="muted" style="font-size:.88rem">آخر تغييرات السعر: '+g.history.slice(-5).reverse().map(h=>new Date(h.t).toLocaleDateString('ar-EG-u-nu-latn',{day:'numeric',month:'short'})+' ← '+nf(h.p)+' ج لكل '+nf(h.q)+' '+(UNITS[h.u]||{}).n).join(' · ')+'</div>':'';
+  const hist=g&&(g.history||[]).length?'<div class="muted" style="font-size:.88rem">آخر تغييرات السعر: '+g.history.slice(-5).reverse().map(h=>new Date(h.t).toLocaleDateString(window.TLOC,{day:'numeric',month:'short'})+' ← '+nf(h.p)+' ج لكل '+nf(h.q)+' '+(UNITS[h.u]||{}).n).join(' · ')+'</div>':'';
   openModal('<h2>'+(g?'تفاصيل خامة':'خامة جديدة')+'</h2>'+
     '<label class="f">الاسم<input id="i-name" class="inp" value="'+esc(d.name)+'" autocomplete="off"></label>'+
     '<label class="f">بتتحسب إزاي؟<select id="i-kind" class="inp">'+Object.keys(KN).map(k=>'<option value="'+k+'"'+(d.kind===k?' selected':'')+'>'+KN[k]+'</option>').join('')+'</select></label>'+

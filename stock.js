@@ -17,7 +17,7 @@ const KS={staffId:null,name:'',mode:'recv',q:'',item:null,unit:null,exp:'none',l
 
 const AR='٠١٢٣٤٥٦٧٨٩';
 const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[٫,]/g,'.'));return isFinite(x)?x:0};
-const nf=(x,d)=>Number(x).toLocaleString('ar-EG-u-nu-latn',{minimumFractionDigits:0,maximumFractionDigits:d==null?2:d});
+const nf=(x,d)=>Number(x).toLocaleString(window.TLOC,{minimumFractionDigits:0,maximumFractionDigits:d==null?2:d});
 const r3=x=>Math.round(x*1000)/1000;
 const DAY=864e5;
 const tsMs=v=>v&&v.toMillis?v.toMillis():(typeof v==='number'?v:0);

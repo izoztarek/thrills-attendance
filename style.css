@@ -737,3 +737,13 @@ input[type=checkbox]{accent-color:var(--acc-t);border-radius:8px}
 .powered .logo svg.tidy{height:22px}
 .sheet>.powered:first-child{margin-top:-4px}
 @media (max-width:380px){.lock{gap:8px}.shop{font-size:1rem}}
+
+/* ===== تبديل اللغة ===== */
+.top-r{display:flex;align-items:center;gap:12px}
+.ph-r{display:inline-flex;margin-inline-start:auto;margin-inline-end:8px}
+.btn.lang{min-width:44px;font-weight:700}
+.nv.lang-nv{flex-direction:row;justify-content:center}
+html[dir="ltr"] body{direction:ltr}
+html[dir="ltr"] .brand .logo,html[dir="ltr"] .side-brand .logo{direction:ltr}
+html[dir="ltr"] .adv>summary::before{content:'▸'}
+@media (max-width:899px){.nv.lang-nv{display:none}}
