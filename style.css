@@ -587,3 +587,140 @@ input[type=date]::-webkit-date-and-time-value{text-align:center;min-width:0}
 .brand .logo,.side-brand .logo{direction:rtl}
 
 .adv{display:flex;flex-direction:column;gap:14px}.adv>summary{cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px;padding:0 16px;border:1.5px dashed var(--line);border-radius:16px;font-weight:700;list-style:none}.adv>summary::-webkit-details-marker{display:none}.adv>summary::before{content:'▸';transition:transform .2s}.adv[open]>summary::before{transform:rotate(90deg)}.adv[open]>summary{margin-bottom:2px}
+
+/* =====================================================================
+   TIDY v2 — طبقة التصميم النهائية (تغلب على أي قواعد أقدم فوقها)
+   مبادئ: ورق كريمي دافئ · حواف مرسومة بإزاحة صلبة (sticker) بدل الزجاج والتدرجات ·
+   لون مخصوص لكل قسم · أرقام كبيرة بخط Fredoka · تفاصيل صغيرة مرحة (موجة، كورنيت، ميل بسيط)
+   ===================================================================== */
+:root{
+  --edge:#E6D2B2;          /* الحافة السفلية الصلبة للكروت والأزرار */
+  --edge-ink:#B8645A;      /* حافة الزرار الأساسي */
+  --r-s:12px;--r-m:18px;--r-l:24px;
+  --s-1:4px;--s-2:8px;--s-3:12px;--s-4:16px;--s-5:24px;--s-6:32px;
+  --card-shadow:0 3px 0 var(--edge);
+  --sec-1:var(--nect);--sec-2:var(--lagune);--sec-3:var(--peach);--sec-4:var(--mint);--sec-5:var(--lime);--sec-6:var(--bubble);
+}
+:root[data-theme="dark"]{--edge:#1A1411;--edge-ink:#8E4A42}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(circle at 100% 0,color-mix(in srgb,var(--peach) 16%,transparent) 0 200px,transparent 201px),radial-gradient(circle at 0 100%,color-mix(in srgb,var(--mint) 14%,transparent) 0 160px,transparent 161px)}
+h1,h2,h3{letter-spacing:-.005em}
+h1{font-weight:700}
+
+/* --- الكروت: حافة + ظل صلب، من غير بلور --- */
+.sec,.stat,.kpi-main,.oc,.cartbar,.ctrl,.tile,.bkc{border:1.5px solid var(--line);border-radius:var(--r-l);background:var(--surface);box-shadow:var(--card-shadow)}
+.sec{padding:var(--s-4) var(--s-4) var(--s-5);gap:var(--s-3)}
+.sec h3{display:flex;align-items:center;gap:10px;font-size:1.12rem;padding:0}
+.sec h3::before{content:'';flex:none;width:14px;height:14px;border-radius:50% 50% 50% 4px;background:var(--peach);box-shadow:none;margin:0;transform:rotate(-12deg)}
+.sec:nth-of-type(3n+2) h3::before{background:var(--mint)}
+.sec:nth-of-type(3n) h3::before{background:var(--bubble)}
+.line{border:1.5px dashed var(--line);border-radius:var(--r-m);background:var(--surface2)}
+
+/* --- الأزرار: pill بإحساس لمسي (بتنزل لما تضغط) --- */
+.btn{border:1.5px solid var(--line);box-shadow:0 2px 0 var(--edge);font-weight:700}
+.btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.btn:active{transform:translateY(2px);box-shadow:0 0 0 var(--edge)}
+.btn.pri{background:var(--accent);border-color:var(--edge-ink);color:var(--accent-ink);box-shadow:0 3px 0 var(--edge-ink)}
+.btn.pri:active{box-shadow:0 0 0 var(--edge-ink)}
+.btn.bad{box-shadow:0 2px 0 color-mix(in srgb,var(--bad) 35%,var(--edge))}
+.btn[disabled]{box-shadow:none;transform:none}
+.chip{border:1.5px solid var(--line);box-shadow:0 2px 0 var(--edge);font-weight:700}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink);box-shadow:0 2px 0 color-mix(in srgb,var(--ink) 55%,var(--bg))}
+.chip.more,.chip[data-act="more"]{border-style:dashed;background:transparent;box-shadow:none}
+.subtabs.more{margin-top:-6px;padding:var(--s-2) var(--s-3);border:1.5px dashed var(--line);border-radius:var(--r-m);background:var(--surface2);flex-wrap:wrap;overflow:visible}
+
+/* --- الحقول --- */
+.inp{border:1.5px solid var(--line);border-radius:var(--r-m);background:var(--surface);box-shadow:inset 0 2px 0 color-mix(in srgb,var(--edge) 35%,transparent)}
+.inp:focus{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 24%,transparent)}
+label.f{font-weight:700;color:var(--ink)}
+label.f small,.sec>small{color:var(--muted);font-weight:500;line-height:1.55}
+input[type=checkbox]{accent-color:var(--acc-t);border-radius:8px}
+
+/* --- القايمة الجانبية / الشريط السفلي: لون لكل قسم --- */
+.side{border-color:var(--line)}
+.side-brand .logo{display:inline-block;transform:rotate(-2deg)}
+.side-brand small{font-weight:600;letter-spacing:.02em}
+.nv{font-weight:700}
+.nv svg{background:color-mix(in srgb,var(--c,var(--lagune)) 22%,var(--surface));color:var(--ink)}
+.side-nav .nv:nth-child(1){--c:var(--sec-1)}.side-nav .nv:nth-child(2){--c:var(--sec-2)}.side-nav .nv:nth-child(3){--c:var(--sec-3)}
+.side-nav .nv:nth-child(4){--c:var(--sec-4)}.side-nav .nv:nth-child(5){--c:var(--sec-5)}.side-nav .nv:nth-child(6){--c:var(--sec-6)}
+.nv[aria-selected="true"] svg{background:var(--c,var(--nect));color:var(--accent-ink);box-shadow:0 2px 0 color-mix(in srgb,var(--c,var(--nect)) 60%,#000 20%)}
+.nv[aria-selected="true"]{color:var(--ink)}
+@media (min-width:900px){
+  .side{box-shadow:4px 0 0 var(--edge);border-inline-end:1.5px solid var(--line)}
+  .nv[aria-selected="true"]{background:color-mix(in srgb,var(--c,var(--nect)) 20%,var(--surface))!important;box-shadow:0 2px 0 color-mix(in srgb,var(--c,var(--nect)) 40%,var(--edge))}
+  .nv{transition:transform .15s cubic-bezier(.3,1.4,.5,1)}.nv:hover{transform:translateX(-3px)}
+}
+
+/* --- عنوان الصفحة --- */
+.ph h1{position:relative;padding-bottom:10px;font-size:clamp(1.6rem,4.4vw,2.15rem)}
+.ph h1::after{content:'';position:absolute;inset-inline-start:0;bottom:0;width:64px;height:8px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 8'%3E%3Cpath d='M2 4c5-5 10-5 15 0s10 5 15 0 10-5 15 0 10 5 13 0' fill='none' stroke='%23F9B95C' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center/contain}
+.ph small{color:var(--acc-t);text-transform:none}
+
+/* --- الإحصائيات: خلفية خفيفة بلون الحالة وأرقام كبيرة --- */
+.stat{padding:var(--s-3) var(--s-4);overflow:hidden}
+.stat::before{display:none}
+.stat b{font-size:clamp(1.9rem,4vw,2.4rem);font-weight:700}
+.stat span{font-weight:600}
+.stat.ok{background:color-mix(in srgb,var(--ok-bg) 70%,var(--surface))}
+.stat.warn{background:color-mix(in srgb,var(--warn-bg) 70%,var(--surface))}
+.stat.bad{background:color-mix(in srgb,var(--bad-bg) 70%,var(--surface))}
+.kpis .tiles{min-width:0}
+.kpis .kpi-main{min-width:0}
+@media (min-width:900px){.kpis .kpi-main{flex:0 0 min(340px,34%)}.kpis .tiles{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}}
+
+/* --- شاشة الكشك: الأسماء --- */
+.tile{border-radius:var(--r-l);padding:var(--s-4);transition:transform .16s cubic-bezier(.3,1.5,.5,1),box-shadow .16s}
+.tile:hover{transform:translateY(-3px) rotate(-.6deg);border-color:var(--accent)}
+.tile:active{transform:translateY(2px);box-shadow:0 0 0 var(--edge)}
+.tile .av{transition:transform .2s cubic-bezier(.3,1.6,.5,1)}
+.tile:hover .av{transform:rotate(-10deg) scale(1.08)}
+.tile.in{background:color-mix(in srgb,var(--ok-bg) 60%,var(--surface));border-color:color-mix(in srgb,var(--ok) 55%,var(--line))}
+.av{box-shadow:inset 0 -3px 0 rgba(0,0,0,.08)}
+.clock b{letter-spacing:-.01em}
+
+/* --- جداول --- */
+.scroll{border:1.5px solid var(--line);border-radius:var(--r-l);box-shadow:var(--card-shadow)}
+.tbl th{background:var(--surface2);text-transform:none;font-weight:700}
+.tbl tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--surface2) 38%,transparent)}
+.item{border-bottom:1.5px dashed var(--line)}
+
+/* --- نوافذ --- */
+.scrim{background:rgba(58,46,51,.5)}
+.sheet{border:1.5px solid var(--line);box-shadow:0 -4px 0 var(--edge),0 24px 60px rgba(58,46,51,.25)}
+@media (min-width:640px){.sheet{box-shadow:0 5px 0 var(--edge),0 24px 60px rgba(58,46,51,.25)}}
+.key{box-shadow:0 3px 0 var(--edge);border:1.5px solid var(--line);background:var(--surface)}
+.key:active{transform:translateY(3px);box-shadow:none}
+.dot{border-width:2.5px}
+.dot.on{transform:scale(1.15);transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+.toast{border:1.5px solid color-mix(in srgb,var(--ink) 70%,var(--bg));box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.pill{font-weight:700}
+
+/* --- حالة فاضية بكورنيت --- */
+.empty{display:flex;flex-direction:column;align-items:center;gap:var(--s-3);padding:var(--s-6) var(--s-4);border:2px dashed var(--hard);border-radius:var(--r-l);background:color-mix(in srgb,var(--surface2) 50%,transparent);font-weight:600}
+.empty::before{content:'';width:56px;height:72px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 72'%3E%3Cpath d='M14 34h28L28 68z' fill='%23E9CEAF' stroke='%23C9A87C' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M21 40l14 20M35 40L21 60' stroke='%23C9A87C' stroke-width='1.5' opacity='.7'/%3E%3Ccircle cx='28' cy='24' r='15' fill='%23F9B95C'/%3E%3Ccircle cx='21' cy='15' r='9' fill='%23D7897F'/%3E%3Ccircle cx='38' cy='16' r='4' fill='%2396C7B3'/%3E%3C/svg%3E") no-repeat center/contain;transform:rotate(-6deg)}
+.grid>.empty{grid-column:1/-1}
+
+/* --- شاشة الموظف الشخصية --- */
+.bigbtn{border:2px solid var(--edge-ink);box-shadow:0 6px 0 var(--edge-ink);border-radius:40px}
+.bigbtn:active{transform:translateY(5px);box-shadow:0 1px 0 var(--edge-ink)}
+.bigbtn.out{border-color:#000;box-shadow:0 6px 0 color-mix(in srgb,var(--ink) 55%,#000)}
+
+/* --- الطلبات --- */
+.stp button{box-shadow:0 2px 0 var(--edge);border:1.5px solid var(--line);background:var(--surface)}
+.stp button:active{transform:translateY(2px);box-shadow:none}
+.cartbar{border-color:var(--accent);box-shadow:0 4px 0 var(--edge-ink)}
+.oc.urgent{border-color:var(--bad);box-shadow:0 3px 0 color-mix(in srgb,var(--bad) 40%,var(--edge))}
+.fnote{border:1.5px dashed color-mix(in srgb,var(--warn) 45%,transparent)}
+
+/* --- إعدادات متقدمة --- */
+.adv>summary{border:2px dashed var(--hard);border-radius:var(--r-l);background:color-mix(in srgb,var(--surface2) 55%,transparent);color:var(--ink)}
+.adv>summary:hover{border-color:var(--accent)}
+
+/* --- حركة لطيفة عند الدخول --- */
+@keyframes tidyIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.panel>*{animation:tidyIn .32s cubic-bezier(.2,.8,.3,1) both}
+.panel>*:nth-child(2){animation-delay:.04s}.panel>*:nth-child(3){animation-delay:.08s}.panel>*:nth-child(4){animation-delay:.12s}.panel>*:nth-child(n+5){animation-delay:.16s}
+@media (prefers-reduced-motion:reduce){.panel>*{animation:none!important}.tile:hover,.btn:hover,.nv:hover{transform:none}}
+:root[data-theme="dark"] body::before{opacity:.35}
