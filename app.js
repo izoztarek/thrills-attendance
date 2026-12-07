@@ -157,7 +157,8 @@ function render(){
   if(S.view==='recipes'&&window.ThrillsBook){window.ThrillsBook.render();return}
   if(S.meMode){S.view='me';meRender();return}
   if(S.mgr&&!(S.view==='admin'&&S.isAdmin)){
-    if(S.isAdmin){enterAdmin();return}
+    if(!S.authReady){setApp(head(false,'دخول المدير').replace(/<div class="clock">.*?<\/div>/,'')+'<div class="sec" style="max-width:420px;margin:12vh auto 0;text-align:center"><small class="muted">جاري التحقق من دخولك...</small></div>');return}
+    if(S.isAdmin){enterAdmin(true);return}
     setApp(head(false,'دخول المدير').replace(/<div class="clock">.*?<\/div>/,'')+'<div class="sec" style="max-width:420px;margin:12vh auto 0;text-align:center"><h2>أهلاً يا مدير</h2><small class="muted">سجّل دخولك عشان تفتح لوحة التحكم.</small><div class="actions" style="justify-content:center"><button class="btn pri lg" data-act="admin-login">دخول</button></div></div>');
     if(!S.mgrAsked){S.mgrAsked=true;if(!document.querySelector('#modal .sheet'))adminLogin()}
     return;
@@ -428,10 +429,12 @@ function showResult(r){
 /* ---------- admin ---------- */
 /* ---------- admin auth ---------- */
 const isStandalone=()=>{try{return window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
-function enterAdmin(){S.view='admin';S.tab='home';S.adm.until=Date.now()+5*60000;S.adm.date=S.today;S.adm.branch='all';render()}
+function enterAdmin(restore){S.view='admin';S.tab='home';
+  try{if(S.adm.keep){localStorage.setItem('thrills.admView','1');const x=localStorage.getItem('thrills.admTab');if(restore&&x&&SECT.some(s=>s[2].indexOf(x)>=0))S.tab=x}}catch(e){}
+  S.adm.until=Date.now()+5*60000;S.adm.date=S.today;S.adm.branch='all';render()}
 function logout(){
   S.view='kiosk';S.draft=null;S.isAdmin=false;closeModal();if(window.ThrillsCost)window.ThrillsCost.clear();if(window.ThrillsStock)window.ThrillsStock.clear();if(window.ThrillsPay)window.ThrillsPay.clear();if(window.ThrillsAcct)window.ThrillsAcct.clear();
-  try{localStorage.removeItem('thrills.keep')}catch(e){}
+  try{localStorage.removeItem('thrills.keep');localStorage.removeItem('thrills.admView');localStorage.removeItem('thrills.admTab')}catch(e){}
   if(S.auth)S.auth.signOut().catch(()=>{});
   render();
 }
@@ -451,7 +454,7 @@ function adminLogin(){
   openModal('<h2>دخول المدير</h2><form id="lf" style="display:flex;flex-direction:column;gap:12px">'+
     '<label class="f">الإيميل<input id="l-em" class="inp" type="email" autocomplete="username" inputmode="email" dir="ltr" required></label>'+
     '<label class="f">الباسورد<input id="l-pw" class="inp" type="password" autocomplete="current-password" dir="ltr" required></label>'+
-    '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="l-keep" type="checkbox" style="width:24px;height:24px"> فضّلني داخل على الجهاز ده <small>(مناسب لموبايلك إنت بس)</small></label>'+
+    '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="l-keep" type="checkbox" checked style="width:24px;height:24px"> فضّلني داخل على الجهاز ده <small>(مناسب لموبايلك إنت بس)</small></label>'+
     '<div class="err" id="l-err"></div><div class="actions"><button class="btn pri" id="l-go" type="submit">دخول</button><button class="btn" type="button" data-act="close">إلغاء</button>'+
     '<button class="linkbtn" type="button" id="l-rs">نسيت الباسورد</button></div></form>');
   const err=m=>{const e=$('#l-err');if(e)e.textContent=m};
@@ -1002,7 +1005,7 @@ document.addEventListener('click',async e=>{
     case 'copy-topic':copyTopic();break;
     case 'reset-pw':resetPw();break;
     case 'logout':logout();break;
-    case 'tab':S.tab=t.dataset.t;if(S.tab==='settings')S.draft=newDraft(S.cfg);if(S.tab==='oset'&&window.ThrillsOrders)window.ThrillsOrders.resetDraft();render();break;
+    case 'tab':S.tab=t.dataset.t;try{if(S.adm.keep)localStorage.setItem('thrills.admTab',S.tab)}catch(x){}if(S.tab==='settings')S.draft=newDraft(S.cfg);if(S.tab==='oset'&&window.ThrillsOrders)window.ThrillsOrders.resetDraft();render();break;
     case 'a-chip':S.adm.branch=t.dataset.b;adminBody();break;
     case 'd-prev':S.adm.date=addDays(S.adm.date,-1);adminBody();break;
     case 'd-next':S.adm.date=addDays(S.adm.date,1);adminBody();break;
@@ -1058,8 +1061,10 @@ async function boot(){
     let keep=false;try{keep=localStorage.getItem('thrills.keep')==='1'}catch(e){}
     if(u&&!adm){S.auth.signOut().catch(()=>{})}
     S.isAdmin=adm;if(adm)S.adm.keep=keep;
+    S.authReady=true;
     if(adm)subAlerts();
     else{if(window.ThrillsCost)window.ThrillsCost.clear();if(window.ThrillsStock)window.ThrillsStock.clear();if(window.ThrillsPay)window.ThrillsPay.clear();if(window.ThrillsAcct)window.ThrillsAcct.clear();if(unsubAlerts){unsubAlerts();unsubAlerts=null}S.alerts=[];if(S.view==='admin')S.view='kiosk'}
+    if(adm&&keep&&S.view!=='admin'){let was=false;try{was=localStorage.getItem('thrills.admView')==='1'}catch(e){}if(was){if(document.querySelector('#modal .sheet'))closeModal();enterAdmin(true);return}}
     if(!(S.view==='admin'&&adm&&S.tab==='settings'&&$('#abody')))render();
   });
   S.db.doc('config/main').onSnapshot(s=>{S.cfg=s.exists?s.data():null;S.loaded.cfg=true;S.cfgErr='';
