@@ -45,7 +45,8 @@ small,.muted{color:var(--muted)}
 .btn,.chip,.tab,.tile{transition:background .15s,border-color .15s,transform .12s,color .15s}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .btn.bad{color:var(--bad);border-color:var(--bad)}
-.btn.sm{min-height:36px;padding:.3rem .8rem;font-size:.9rem}
+.btn.sm{min-height:40px;padding:.3rem .9rem;font-size:.9rem}
+@media (pointer:coarse){.btn.sm{min-height:44px}}
 .btn[disabled]{opacity:.5;cursor:default}
 .inp{width:100%;min-height:46px;padding:.6rem .9rem;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:inherit}
 .inp:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
@@ -267,7 +268,7 @@ body.adm .wrap{max-width:none;gap:0}
   padding:6px max(8px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-right,0px))}
 .side-brand,.side>.nv.out{display:none}
 .side-nav{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
-.nv{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:6px 2px;border-radius:14px;color:var(--muted);font-size:.68rem;font-weight:600;line-height:1.15;text-align:center}
+.nv{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:6px 2px;border-radius:14px;color:var(--muted);font-size:.75rem;font-weight:600;line-height:1.15;text-align:center}
 .nv svg{flex:none}
 .nv[aria-selected="true"]{color:var(--accent);background:var(--surface2)}
 .nv:hover{color:var(--ink)}
@@ -321,3 +322,10 @@ body.adm .wrap{max-width:none;gap:0}
 .best b{font-weight:700}.best span:not(.star){color:var(--muted);font-size:.9rem}
 .best .star{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--warn);color:var(--surface);font-size:1.3rem}
 .me .dock-row{grid-template-columns:1fr 1fr}
+
+/* ui-ux-pro-max audit fixes */
+.nv[aria-selected="true"]{color:var(--ink)}
+.nv[aria-selected="true"] svg{color:var(--accent)}
+@media (min-width:900px){.nv[aria-selected="true"],.nv[aria-selected="true"] svg{color:var(--accent-ink)}}
+input[type=checkbox],input[type=radio]{width:24px;height:24px;accent-color:var(--accent);flex:none}
+.actions,.chips,.dock-row{row-gap:8px}

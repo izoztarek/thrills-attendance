@@ -60,7 +60,7 @@ function setApp(html){
 }
 let keyHandler=null,resultT=null;
 function openModal(html,cls){
-  const m=$('#modal');m.innerHTML='<div class="scrim" data-act="close"></div><div class="sheet '+(cls||'')+'" role="dialog" aria-modal="true">'+html+'</div>';m.hidden=false;
+  const m=$('#modal');m.innerHTML='<div class="scrim" data-act="close" aria-hidden="true"></div><div class="sheet '+(cls||'')+'" role="dialog" aria-modal="true">'+html+'</div>';m.hidden=false;
 }
 function closeModal(){
   const m=$('#modal');m.hidden=true;m.innerHTML='';m.onclick=null;
@@ -398,7 +398,7 @@ function adminLogin(){
   openModal('<h2>دخول المدير</h2><form id="lf" style="display:flex;flex-direction:column;gap:12px">'+
     '<label class="f">الإيميل<input id="l-em" class="inp" type="email" autocomplete="username" inputmode="email" dir="ltr" required></label>'+
     '<label class="f">الباسورد<input id="l-pw" class="inp" type="password" autocomplete="current-password" dir="ltr" required></label>'+
-    '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="l-keep" type="checkbox" style="width:20px;height:20px"> فضّلني داخل على الجهاز ده <small>(مناسب لموبايلك إنت بس)</small></label>'+
+    '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="l-keep" type="checkbox" style="width:24px;height:24px"> فضّلني داخل على الجهاز ده <small>(مناسب لموبايلك إنت بس)</small></label>'+
     '<div class="err" id="l-err"></div><div class="actions"><button class="btn pri" id="l-go" type="submit">دخول</button><button class="btn" type="button" data-act="close">إلغاء</button>'+
     '<button class="linkbtn" type="button" id="l-rs">نسيت الباسورد</button></div></form>');
   const err=m=>{const e=$('#l-err');if(e)e.textContent=m};
@@ -699,7 +699,7 @@ function staffModal(id){
     '<div class="row2"><label class="f">يوم الإجازة الأسبوعي<select id="s-off" class="inp">'+dayOpts(s?s.dayOff:-1)+'</select></label>'+
     '<label class="f">الرقم السري (4 أرقام)<input id="s-pin" class="inp num" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="'+(s?'سيبه فاضي لو مش هتغيره':'مثلاً 4821')+'"></label></div>'+
     '<div class="actions"><button class="btn sm" id="s-rand">رقم عشوائي</button></div>'+
-    (s?'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="s-act" type="checkbox"'+(s.active!==false?' checked':'')+' style="width:20px;height:20px"> شغّال حالياً</label>':'')+
+    (s?'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="s-act" type="checkbox"'+(s.active!==false?' checked':'')+' style="width:24px;height:24px"> شغّال حالياً</label>':'')+
     '<div class="err" id="s-err"></div><div class="actions"><button class="btn pri" id="s-save">حفظ</button><button class="btn" data-act="close">إلغاء</button>'+
     (s?'<button class="btn bad" id="s-del" style="margin-inline-start:auto">حذف</button>':'')+'</div>');
   $('#s-rand').onclick=()=>{$('#s-pin').value=randPin()};
@@ -811,7 +811,7 @@ function newDraft(c){
 function cfgForm(setup){
   const d=S.draft;
   const num=(k,label,hint,max)=>'<label class="f">'+label+'<input class="inp num" type="number" min="0" max="'+max+'" data-k="'+k+'" value="'+esc(d[k])+'">'+(hint?'<small>'+hint+'</small>':'')+'</label>';
-  const ck=(k,label)=>'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-ck="'+k+'"'+(d.alertOn[k]?' checked':'')+' style="width:20px;height:20px"> '+label+'</label>';
+  const ck=(k,label)=>'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-ck="'+k+'"'+(d.alertOn[k]?' checked':'')+' style="width:24px;height:24px"> '+label+'</label>';
   return '<section class="sec"><h3>الفروع</h3>'+d.branches.map((b,i)=>'<div class="line"><label class="f">اسم الفرع<input class="inp" data-list="branches" data-i="'+i+'" data-f="name" value="'+esc(b.name)+'" placeholder="مثلاً: فرع المعادي"></label>'+
       (d.branches.length>1?'<button class="btn sm bad" data-act="cfg-del" data-l="branches" data-i="'+i+'">شيل</button>':'')+'</div>').join('')+
     '<div><button class="btn sm" data-act="cfg-add" data-l="branches">+ فرع</button></div></section>'+
