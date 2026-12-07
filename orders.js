@@ -7,9 +7,9 @@ const DEFAULT_FLAVORS=['فانيليا','شوكولاتة','فراولة','ما�
 const ST={new:['جديد','warn'],prep:['بيتجهز','warn'],sent:['اتبعت','ok'],done:['اتسلّم',''],cancelled:['اتلغى','bad']};
 const SIZE={big:'كبير',mini:'ميني'};
 const O={cfg:null,orders:[],loaded:false,subbed:false,first:true,
-  cart:{},extra:[],cat:null,q:'',by:'',note:'',urgent:false,busy:false,
+  cart:{},extra:[],cat:null,who:null,last:Date.now(),q:'',by:'',note:'',urgent:false,busy:false,
   ftab:'open',draft:null,ac:null,flash:null,sure:null};
-try{O.by=localStorage.getItem('thrills.orderBy')||''}catch(e){}
+
 
 const ICE='آيس كريم';
 const DEFAULT_CATS=()=>[{id:T().uid('c'),name:ICE,items:DEFAULT_FLAVORS.map(n=>({id:T().uid('f'),name:n,opts:['كبير','ميني']}))},{id:T().uid('c'),name:'خامات المحل',items:[{n:'مناديل'},{n:'أكياس زبالة',o:['مطبخ','صالة']},{n:'كاسات'},{n:'معالق'},{n:'أغطية'}].map(x=>({id:T().uid('f'),name:x.n,opts:x.o||[]}))}];
@@ -23,7 +23,7 @@ function cats(){
   const fl=((c&&c.flavors)||[]).filter(f=>f&&f.name);
   return fl.length?[{id:'ice',name:ICE,items:fl.map(f=>normItem(f,true))}]:[];
 }
-function curCat(){const cs=cats();return cs.find(c=>c.id===O.cat)||cs[0]||null}
+function curCat(){return cats().find(c=>c.id===O.cat)||null}
 const optsOf=f=>f.opts&&f.opts.length?f.opts:['one'];
 const lblOf=s=>SIZE[s]||(s==='one'?'':s);
 const pillOf=s=>{const x=ST[s]||['؟',''];return '<span class="pill '+x[1]+'">'+x[0]+'</span>'};
@@ -41,6 +41,7 @@ function aggRowHTML(a){
 function agoTxt(ms){const m=Math.max(0,Math.round((Date.now()-ms)/60000));if(m<1)return 'دلوقتي';if(m<60)return 'من '+m+' د';const h=Math.floor(m/60);return 'من '+h+' س'+(m%60?' '+(m%60)+' د':'')}
 function startOfToday(){const d=new Date();d.setHours(0,0,0,0);return d.getTime()}
 function keyOf(f,s){return f+'|'+s}
+function resetWho(){O.who=null;O.by='';O.cat=null;O.q='';O.cart={};O.extra=[];O.note='';O.urgent=false}
 function cartItems(){
   const out=[];
   cats().forEach(c=>c.items.forEach(f=>optsOf(f).forEach(s=>{const q=O.cart[keyOf(f.id,s)]||0;if(q>0)out.push({f:f.id,n:f.name,s,q,c:c.name})})));
@@ -94,7 +95,7 @@ function view(){
   const {S}=T();sub();
   return S.view==='factory'?factoryHTML():orderHTML();
 }
-function render(){const {S,setApp}=T();setApp(view());if(S.view==='order')fillFlavors();}
+function render(){const {S,setApp}=T();setApp(view());if(S.view==='order'){fillFlavors();cartBar()}}
 function homeBtn(){return '<button class="linkbtn" data-oa="home">الشاشة الرئيسية</button>'}
 function orderHTML(){
   const {S,esc,head,brName}=T();
@@ -103,19 +104,36 @@ function orderHTML(){
   if(!brs.some(b=>b.id===S.branch)){
     return h+'<main class="panel"><div class="sec"><h3>إنت في أنهي فرع؟</h3><div class="chips">'+brs.map(b=>'<button class="chip" data-act="chip" data-b="'+esc(b.id)+'" aria-pressed="false">'+esc(b.name)+'</button>').join('')+'</div></div></main><div class="foot"><span></span>'+homeBtn()+'</div>';
   }
-  const fl=cats();
-  const names=S.staff.filter(s=>s.active!==false&&s.branch===S.branch).map(s=>'<option value="'+esc(s.name)+'">').join('');
-  const body=fl.length?
-    '<section class="sec"><h3>مين بيطلب؟</h3><input id="o-by" class="inp" list="o-names" autocomplete="off" placeholder="اكتب اسمك" value="'+esc(O.by)+'"><datalist id="o-names">'+names+'</datalist></section>'+
-    '<section class="sec"><h3>إيه الناقص؟</h3><div class="chips" id="o-cats"></div><input id="o-q" class="inp" type="search" autocomplete="off" placeholder="دوّر في القسم" value="'+esc(O.q)+'"><div class="muted" style="font-size:.88rem" id="o-hint"></div><div class="fls" id="o-fl"></div></section>'+
-    '<section class="sec"><h3>حاجة مش في القايمة؟ (أخرى)</h3><div class="line"><label class="f">اسم الحاجة<input id="x-n" class="inp" maxlength="60" autocomplete="off" placeholder="مثلاً: شنط ديلفري"></label><label class="f" style="max-width:96px">الكمية<input id="x-q" class="inp num" type="number" inputmode="numeric" min="1" max="99" value="1"></label><button class="btn" data-oa="xadd">أضف</button></div><div id="o-extra">'+extraHTML()+'</div></section>'+
+  const cs=cats();
+  const bar='<div class="bar"><span class="pill ok" style="font-size:.95rem">الفرع: '+esc(brName(S.branch))+'</span><button class="linkbtn" data-act="chip" data-b="all">تغيير الفرع</button></div>';
+  const foot='<div class="foot"><span></span>'+homeBtn()+'</div>';
+  if(!cs.length)return h+bar+'<main class="panel"><div class="empty">المدير لسه ما ضافش الأقسام والأصناف. من لوحة المدير ← الطلبات ← الأقسام.</div></main>'+foot;
+  const who=O.who&&S.staff.find(s=>s.id===O.who);
+  if(!who){
+    O.who=null;O.by='';
+    const list=S.staff.filter(s=>s.active!==false&&s.branch===S.branch).sort((x,y)=>x.name.localeCompare(y.name,'ar'));
+    return h+bar+'<main class="panel"><section class="sec"><h3>مين بيطلب؟</h3><div class="muted" style="font-size:.9rem">اختار اسمك وبعدين اكتب رقمك السري.</div>'+
+      (list.length?'<div class="grid" style="grid-template-columns:1fr 1fr">'+list.map(s=>'<button class="tile" data-oa="owho" data-id="'+esc(s.id)+'"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><span class="tname">'+esc(s.name)+'</span></button>').join('')+'</div>':'<div class="empty">مفيش موظفين على الفرع ده.</div>')+'</section>'+
+      '<section class="sec"><h3>طلبات الفرع (آخر يوم ونص)</h3><div id="o-mine">'+mineHTML()+'</div></section></main>'+foot;
+  }
+  O.by=who.name;
+  const cur=O.cat==='__x'?'__x':(curCat()?O.cat:null);
+  let mid;
+  if(!cur){
+    const cnt=c=>c.items.reduce((a,f)=>a+optsOf(f).reduce((b,s)=>b+(O.cart[keyOf(f.id,s)]||0),0),0);
+    mid='<section class="sec"><h3>عايز تطلب من أنهي قسم؟</h3><div class="grid" style="grid-template-columns:1fr 1fr">'+
+      cs.map(c=>'<button class="tile" data-oa="ocat" data-c="'+esc(c.id)+'"><span class="tname">'+esc(c.name)+'</span><small>'+c.items.length+' صنف'+(cnt(c)?' · اخترت '+cnt(c):'')+'</small></button>').join('')+
+      '<button class="tile" data-oa="ocat" data-c="__x"><span class="tname">أخرى</span><small>'+(O.extra.length?'اخترت '+O.extra.length:'حاجة مش في القايمة')+'</small></button></div></section>';
+  }else if(cur==='__x'){
+    mid='<section class="sec"><div class="line"><button class="btn sm" data-oa="oback">← الأقسام</button><h3 style="margin:0">أخرى: حاجة مش في القايمة</h3></div><div class="line"><label class="f">اسم الحاجة<input id="x-n" class="inp" maxlength="60" autocomplete="off" placeholder="مثلاً: شنط ديلفري"></label><label class="f" style="max-width:96px">الكمية<input id="x-q" class="inp num" type="number" inputmode="numeric" min="1" max="99" value="1"></label><button class="btn" data-oa="xadd">أضف</button></div><div id="o-extra">'+extraHTML()+'</div></section>';
+  }else{
+    mid='<section class="sec"><div class="line"><button class="btn sm" data-oa="oback">← الأقسام</button><h3 style="margin:0">'+esc(curCat().name)+'</h3></div><input id="o-q" class="inp" type="search" autocomplete="off" placeholder="دوّر في القسم" value="'+esc(O.q)+'"><div class="muted" style="font-size:.88rem">دوس + على الكمية المطلوبة من كل صنف</div><div class="fls" id="o-fl"></div></section>';
+  }
+  const body='<div class="bar"><span class="pill">الطالب: '+esc(who.name)+'</span><button class="linkbtn" data-oa="owho-reset">مش أنا</button></div>'+mid+
     '<section class="sec"><label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="o-urg" type="checkbox"'+(O.urgent?' checked':'')+' style="width:22px;height:22px"> مستعجل (ناقص خالص ومحتاجينه النهارده)</label>'+
     '<label class="f">ملاحظة للمصنع (اختياري)<textarea id="o-note" class="inp" style="min-height:70px" maxlength="250" placeholder="مثلاً: محتاجينه قبل الساعة 6">'+esc(O.note)+'</textarea></label></section>'+
-    '<div class="cartbar" id="cartbar"></div>'
-    :'<div class="empty">المدير لسه ما ضافش الأقسام والأصناف. من لوحة المدير ← الطلبات ← الأقسام.</div>';
-  return h+'<div class="bar"><span class="pill ok" style="font-size:.95rem">الفرع: '+esc(brName(S.branch))+'</span><button class="linkbtn" data-act="chip" data-b="all">تغيير الفرع</button></div>'+
-    '<main class="panel">'+body+'<section class="sec"><h3>طلبات الفرع (آخر يوم ونص)</h3><div id="o-mine">'+mineHTML()+'</div></section></main>'+
-    '<div class="foot"><span></span>'+homeBtn()+'</div>';
+    '<div class="cartbar" id="cartbar"></div>';
+  return h+bar+'<main class="panel">'+body+'<section class="sec"><h3>طلبات الفرع (آخر يوم ونص)</h3><div id="o-mine">'+mineHTML()+'</div></section></main>'+foot;
 }
 function extraHTML(){
   const {esc}=T();
@@ -123,9 +141,7 @@ function extraHTML(){
 }
 function fillFlavors(){
   const {$,esc,norm}=T();const el=$('#o-fl');if(!el)return;
-  const cs=cats(),c=curCat();if(!c)return;
-  fillCats();
-  const h=$('#o-hint');if(h)h.textContent='دوس + على الكمية المطلوبة من كل صنف';
+  const c=curCat();if(!c)return;
   const q=norm(O.q);
   const list=c.items.filter(f=>!q||norm(f.name).includes(q));
   el.innerHTML=list.length?list.map(f=>'<div class="fr"><b>'+esc(f.name)+'</b>'+optsOf(f).map(s=>{
@@ -169,7 +185,7 @@ async function send(){
   if(!ok){if(b)b.disabled=false;return}
   try{localStorage.setItem('thrills.orderBy',by)}catch(e){}
   push('🍦 طلب '+(data.urgent?'مستعجل ':'')+'جديد من '+data.branchName+' ('+by+'):\n'+items.map(itemTxt).join('\n')+(data.note?'\nملاحظة: '+data.note:''),{priority:data.urgent?5:4,title:'Thrills - طلب جديد'});
-  O.cart={};O.extra=[];O.note='';O.urgent=false;O.q='';
+  resetWho();
   closeModal();toast('الطلب اتبعت للمصنع ✅');render();
 }
 function mineHTML(){
@@ -325,7 +341,7 @@ document.addEventListener('click',async e=>{
     case 'snd':beep();render();break;
     case 'open-order':S.view='order';appRender();break;
     case 'home':
-      try{localStorage.removeItem('thrills.mode')}catch(x){}
+      resetWho();try{localStorage.removeItem('thrills.mode')}catch(x){}
       S.view='kiosk';S.meMode=false;if(location.hash)history.replaceState(null,'',location.pathname+location.search);appRender();break;
     case 'funlock':{
       const v=($('#f-pin')||{}).value||'';const h=O.cfg&&O.cfg.pinHash;
@@ -337,7 +353,11 @@ document.addEventListener('click',async e=>{
     case 'cadd':O.draft.cats.push({id:T().uid('c'),name:'',items:[{id:T().uid('f'),name:'',opts:''}]});T().adminBody();break;
     case 'cdel':{const c=O.draft.cats[Number(el.dataset.ci)];if(c.items.length&&O.sure!=='cdel'+el.dataset.ci){O.sure='cdel'+el.dataset.ci;el.textContent='دوس تاني لحذف القسم بأصنافه';break}O.sure=null;O.draft.cats.splice(Number(el.dataset.ci),1);T().adminBody()}break;
     case 'fdef':O.draft.cats=DEFAULT_CATS();T().adminBody();break;
-    case 'ocat':O.cat=el.dataset.c;O.q='';{const q=$('#o-q');if(q)q.value=''}fillFlavors();break;
+    case 'ocat':O.cat=el.dataset.c;O.q='';render();break;
+    case 'oback':O.cat=null;O.q='';render();break;
+    case 'owho':{const st=S.staff.find(x=>x.id===el.dataset.id);if(!st)break;
+      T().openPin({key:st.id,name:st.name,title:'طلب نواقص',verify:p=>T().hashPin(st.id,p).then(h=>h===st.pinHash),onOk:()=>{O.who=st.id;O.by=st.name;O.cat=null;O.last=Date.now();render()}})}break;
+    case 'owho-reset':resetWho();render();break;
     case 'xadd':{
       const n=($('#x-n')||{}).value.trim(),q=Math.max(1,Math.min(99,Math.round(Number(($('#x-q')||{}).value)||1)));
       if(n.length<2){toast('اكتب اسم الحاجة');break}
@@ -362,6 +382,8 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{if(e.target.id==='o-urg')O.urgent=e.target.checked});
 document.addEventListener('pointerdown',()=>{const {S}=T();if(S&&S.view==='factory')unlock()},true);
+document.addEventListener('pointerdown',()=>{O.last=Date.now()},true);
+setInterval(()=>{const {S}=T()||{};if(S&&S.view==='order'&&O.who&&Date.now()-O.last>4*60000){resetWho();render()}},20000);
 setInterval(()=>{const {S,$}=T()||{};if(S&&S.view==='factory'&&!document.hidden&&!(document.activeElement&&document.activeElement.id==='f-pin'))render()},60000);
 
 window.ThrillsOrders={render,tabOrders,tabOset,resetDraft(){O.draft=null}};
