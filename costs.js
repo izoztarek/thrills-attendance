@@ -194,7 +194,7 @@ function ingList(){
   return list.length?list.map(ingRow).join(''):'<div class="empty">'+(C.ings.length?'مفيش خامة بالشكل ده':'لسه مفيش خامات. ضيف أول خامة، أو استورد المنيو.')+'</div>';
 }
 function fillIngs(){const {$}=T();const el=$('#ing-list');if(el)el.innerHTML=ingList()}
-function importBtns(){return '<button class="btn" data-ca="import">استيراد منيو (ملف)</button><button class="btn" data-ca="tpl">نزّل نموذج الملف</button><input type="file" id="imp-file" accept=".json,application/json" hidden>'}
+function importBtns(){return '<button class="btn" data-ca="import">استيراد منيو (ملف)</button><a class="btn" href="menu-template.xlsx" download="thrills-menu-template.xlsx">نزّل نموذج Excel</a><input type="file" id="imp-file" accept=".xlsx,.xls,.json,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>'}
 function tabIngs(){
   sub();if(!(C.ok.i&&C.ok.r))return '<div class="empty cloading">جاري التحميل...</div>';
   return '<h2 style="font-size:1.3rem">الخامات وأسعارها</h2><div id="ing-stats">'+ingStats()+'</div>'+
@@ -367,14 +367,6 @@ async function delSelected(){
   }
   if(ok){C.recs=C.recs.filter(r=>!C.sel.has(r.id));toast('اتحذفت '+ids.length+' وصفة');C.sel=null;if(S.tab==='recs')$('#abody').innerHTML=tabRecs()}
 }
-function downloadTpl(){
-  const tpl={_note:'املا الملف ده وارفعه من زرار "استيراد منيو". id لازم يكون فريد وانجليزي بدون مسافات. kind: w وزن أو v سائل أو p قطعة. buyUnit: kg g l ml pc. unit في المكوّنات: g kg ml l pc. احذف الأمثلة واكتب وصفاتك.',
-    ingredients:[{id:'milk',name:'لبن',kind:'v',buyUnit:'l',buyQty:1},{id:'sugar',name:'سكر',kind:'w',buyUnit:'kg',buyQty:1}],
-    recipes:[{id:'r_sample',name:'اسم الوصفة',nick:'',desc:'',cat:'مشروبات',status:'done',pub:true,yield_:1,price:0,steps:'الخطوات هنا',
-      lines:[{ref:'milk',nameText:'لبن',qty:200,unit:'ml',note:''},{ref:'sugar',nameText:'سكر',qty:10,unit:'g',note:''}]}]};
-  const url=URL.createObjectURL(new Blob([JSON.stringify(tpl,null,2)],{type:'application/json'}));
-  const a=document.createElement('a');a.href=url;a.download='thrills-menu-template.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
-}
 function fillRecs(){
   const {$}=T();const el=$('#rec-list');if(!el)return;
   const a=document.activeElement;if(a&&a.id==='rec-q'){el.innerHTML=recList();return}
@@ -525,7 +517,79 @@ async function saveCfg(){
 }
 
 /* ---------- import menu (json file) ---------- */
+function previewImport(totR,totI,newI,newR,warns){
+  const {openModal,esc}=T();
+  const priced=newI.filter(i=>n(i.price)>0).length;
+  openModal('<h2>استيراد المنيو</h2><p style="margin:0">في الملف <b>'+totR+'</b> وصفة و<b>'+totI+'</b> خامة.<br>الجديد اللي هيتضاف: <b>'+newR.length+'</b> وصفة و<b>'+newI.length+'</b> خامة. الموجود قبل كده <b>مش هيتغيّر</b> (أسعارك وتعديلاتك في أمان).</p>'+
+    '<div class="fnote">'+(priced?'اتقرا سعر <b>'+priced+'</b> خامة من الملف. ':'الخامات هتتضاف من غير أسعار. ')+(priced<newI.length?'بعد الاستيراد روح تاب "الخامات" واكتب الأسعار الناقصة، والتكاليف هتتحسب لوحدها.':'')+'</div>'+
+    (warns.length?'<div class="err" style="text-align:start">تنبيهات ('+warns.length+'):<br>'+warns.slice(0,6).map(esc).join('<br>')+(warns.length>6?'<br>...':'')+'</div>':'')+
+    '<div class="actions"><button class="btn pri" data-ca="importgo"'+(newR.length||newI.length?'':' disabled')+'>ابدأ الاستيراد</button><button class="btn" data-act="close">إلغاء</button></div>');
+}
+let xlsxP=null;
+function loadXlsx(){
+  if(window.XLSX)return Promise.resolve();
+  return xlsxP||(xlsxP=new Promise((ok,no)=>{const s=document.createElement('script');s.src='xlsx.mini.min.js?v=32';s.onload=ok;s.onerror=()=>{xlsxP=null;no()};document.head.appendChild(s)}));
+}
+const XK={'وزن':'w','سائل':'v','قطعة':'p'};
+const XU={'كيلو':'kg','كجم':'kg','جرام':'g','جم':'g','لتر':'l','مل':'ml','معلقة كبيرة':'tbsp','معلقة صغيرة':'tsp','كوب':'cup','حبة':'pc','قطعة':'pc'};
+const xunit=s=>{s=String(s||'').trim();if(!s)return '';return UNITS[s]?s:(XU[s]||null)};
+function parseSheets(rowsI,rowsR){
+  const {uid}=T();const warns=[],ings=[],byName={};
+  C.ings.forEach(g=>byName[nm(g.name)]={id:g.id,kind:g.kind||'p',old:true});
+  rowsI.slice(1).forEach((r,ix)=>{
+    const name=String(r[0]||'').trim();if(!name)return;
+    const row='الخامات سطر '+(ix+2)+' ('+name+'): ';
+    let kind=XK[String(r[1]||'').trim()],bu=xunit(r[2]);
+    if(bu===null){warns.push(row+'وحدة الشراء مش مفهومة');return}
+    if(!kind&&bu)kind=UNITS[bu].k;
+    if(!kind){warns.push(row+'اكتب النوع (وزن/سائل/قطعة)');return}
+    if(!bu)bu=BU[kind][0];
+    if(!BU[kind].includes(bu)){warns.push(row+'الوحدة مش مناسبة للنوع');return}
+    const k=nm(name);if(byName[k])return;
+    const id=uid('i'),qty=n(r[3])||1,price=n(r[4]),waste=Math.min(Math.max(n(r[5]),0),95);
+    const g={id,name,kind,buyUnit:bu,buyQty:qty,price,waste};ings.push(g);byName[k]={id,kind,old:false};
+  });
+  const groups=[],gm={};
+  rowsR.slice(1).forEach((r,ix)=>{
+    const rn=String(r[0]||'').trim(),inm=String(r[3]||'').trim();if(!rn&&!inm)return;
+    const row='الوصفات سطر '+(ix+2)+': ';
+    if(!rn){warns.push(row+'اسم الوصفة ناقص');return}
+    const k=nm(rn);let g=gm[k];
+    if(!g){g=gm[k]={name:rn,cat:'',price:0,steps:'',lines:[],skip:C.recs.some(x=>nm(x.name)===k)};groups.push(g)}
+    if(!g.cat&&String(r[1]||'').trim())g.cat=String(r[1]).trim();
+    if(!g.price&&n(r[2])>0)g.price=n(r[2]);
+    if(!g.steps&&String(r[7]||'').trim())g.steps=String(r[7]).trim();
+    if(!inm)return;
+    let b=byName[nm(inm)];
+    if(!b){const uu=xunit(r[5]);const kd=uu?UNITS[uu].k:'w';const id=uid('i');const gi={id,name:inm,kind:kd,buyUnit:BU[kd][0],buyQty:1,price:0,waste:0};ings.push(gi);b=byName[nm(inm)]={id,kind:kd,old:false};warns.push(row+'الخامة "'+inm+'" مش في ورقة الخامات، اتضافت بدون سعر')}
+    let u=xunit(r[5]);
+    if(u===null){warns.push(row+'وحدة "'+r[5]+'" مش مفهومة');return}
+    if(!u)u=b.kind==='v'?'ml':b.kind==='p'?'pc':'g';
+    if(UNITS[u].k!==b.kind){warns.push(row+'وحدة "'+(UNITS[u].n)+'" مش مناسبة للخامة "'+inm+'"');return}
+    const q=n(r[4]);if(!(q>0)){warns.push(row+'كمية "'+inm+'" ناقصة');return}
+    g.lines.push({ref:b.id,nameText:inm,qty:q,unit:u,note:String(r[6]||'').trim()});
+  });
+  const recs=groups.filter(g=>!g.skip&&g.lines.length).map(g=>({id:uid('r'),name:g.name,nick:'',desc:'',cat:g.cat||'أخرى',status:'done',pub:true,yield_:1,price:g.price||'',steps:g.steps,lines:g.lines}));
+  groups.filter(g=>!g.skip&&!g.lines.length).forEach(g=>warns.push('وصفة "'+g.name+'" مالهاش مكونات سليمة، اتخطّت'));
+  return {ings,recs,totR:groups.length,totI:rowsI.slice(1).filter(r=>String(r[0]||'').trim()).length,warns};
+}
+async function readXlsx(file){
+  const {toast}=T();
+  try{await loadXlsx()}catch(e){toast('مقدرتش أحمّل قارئ Excel. جرّب تاني');return}
+  const fr=new FileReader();
+  fr.onload=()=>{
+    let wb;try{wb=XLSX.read(fr.result,{type:'array'})}catch(e){toast('الملف مش سليم');return}
+    const gs=nmx=>{const s=wb.SheetNames.find(x=>x.trim()===nmx);return s?XLSX.utils.sheet_to_json(wb.Sheets[s],{header:1,defval:''}):null};
+    const ri=gs('الخامات'),rr=gs('الوصفات');
+    if(!ri||!rr){toast('الملف مش نموذج Thrills (ورقة "الخامات" و"الوصفات")');return}
+    const p=parseSheets(ri,rr);C.pendingImport={ings:p.ings,recs:p.recs};
+    previewImport(p.totR,p.totI,p.ings,p.recs,p.warns);
+  };
+  fr.onerror=()=>toast('مقدرتش أقرا الملف');
+  fr.readAsArrayBuffer(file);
+}
 function readImport(file){
+  if(/\.xlsx?$/i.test(file.name))return readXlsx(file);
   const {toast,openModal}=T();
   const fr=new FileReader();
   fr.onload=()=>{
@@ -533,7 +597,7 @@ function readImport(file){
     if(!j||!Array.isArray(j.ingredients)||!Array.isArray(j.recipes)){toast('الملف مش ملف منيو Thrills');return}
     const newI=j.ingredients.filter(i=>i&&i.id&&!ingOf(i.id)),newR=j.recipes.filter(r=>r&&r.id&&!recOf(r.id));
     C.pendingImport={ings:newI,recs:newR};
-    openModal('<h2>استيراد المنيو</h2><p style="margin:0">في الملف <b>'+j.recipes.length+'</b> وصفة و<b>'+j.ingredients.length+'</b> خامة.<br>الجديد اللي هيتضاف: <b>'+newR.length+'</b> وصفة و<b>'+newI.length+'</b> خامة. الموجود قبل كده <b>مش هيتغيّر</b> (أسعارك وتعديلاتك في أمان).</p><div class="fnote">الخامات هتتضاف من غير أسعار. بعد الاستيراد روح تاب "الخامات" واكتب أسعارها، وكل التكاليف هتتحسب لوحدها.</div><div class="actions"><button class="btn pri" data-ca="importgo"'+(newR.length||newI.length?'':' disabled')+'>ابدأ الاستيراد</button><button class="btn" data-act="close">إلغاء</button></div>');
+    previewImport(j.recipes.length,j.ingredients.length,newI,newR,[]);
   };
   fr.onerror=()=>toast('مقدرتش أقرا الملف');
   fr.readAsText(file,'utf-8');
@@ -542,7 +606,7 @@ async function importGo(){
   const t=T();const {S,wr,toast,closeModal,$}=t;const p=C.pendingImport;if(!p)return;
   const bt=$('[data-ca="importgo"]');if(bt)bt.disabled=true;
   const now=Date.now();const ops=[];
-  p.ings.forEach(i=>ops.push(['s','ingredients/'+i.id,{name:i.name,kind:i.kind,buyUnit:i.buyUnit,buyQty:i.buyQty||1,buyPrice:0,waste:0,note:'',history:[],seed:true,updatedAt:now}]));
+  p.ings.forEach(i=>ops.push(['s','ingredients/'+i.id,{name:i.name,kind:i.kind,buyUnit:i.buyUnit,buyQty:i.buyQty||1,buyPrice:n(i.price),waste:n(i.waste),note:'',history:n(i.price)>0?[{t:now,p:n(i.price),q:i.buyQty||1,u:i.buyUnit}]:[],seed:!(n(i.price)>0),updatedAt:now}]));
   const newIngMap={};p.ings.forEach(i=>newIngMap[i.id]=i);
   p.recs.forEach(r=>{
     const doc={name:r.name,nick:r.nick||'',desc:r.desc||'',cat:r.cat||'أخرى',status:r.status||'done',pub:!!r.pub,yield:r.yield_||1,
@@ -575,7 +639,6 @@ document.addEventListener('click',async e=>{
     case 'ifilter':C.ifilter=el.dataset.f;S.tab==='ings'&&($('#abody').innerHTML=tabIngs());break;
     case 'import':{const f=$('#imp-file');if(f)f.click()}break;
     case 'importgo':await importGo();break;
-    case 'tpl':downloadTpl();break;
     case 'rselmode':C.sel=C.sel?null:new Set();C.sure=null;S.tab==='recs'&&($('#abody').innerHTML=tabRecs());break;
     case 'rpick':{const id=el.dataset.id;C.sel.has(id)?C.sel.delete(id):C.sel.add(id);C.sure=null;fillSel();$('#rec-list').innerHTML=recList()}break;
     case 'rpickall':{const rows=recRows();const allOn=rows.every(x=>C.sel.has(x.r.id));rows.forEach(x=>allOn?C.sel.delete(x.r.id):C.sel.add(x.r.id));C.sure=null;fillSel();$('#rec-list').innerHTML=recList()}break;
