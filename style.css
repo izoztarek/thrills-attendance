@@ -565,3 +565,9 @@ input[type=date]::-webkit-date-and-time-value{text-align:center;min-width:0}
 .tile.mir:active{transform:none}
 .tile.mir.in:hover{border-color:var(--mint)}
 .mirbar{display:flex;gap:8px;flex-wrap:wrap}
+
+/* قايمة "قبل ما تمشي" */
+.result .chk{width:100%;display:flex;flex-direction:column;gap:8px;text-align:start;background:var(--surface2);border-radius:22px;padding:14px}
+.result .chk>b{font-family:var(--f-display);font-size:1.05rem}
+.result .chk .btn{width:100%;min-height:48px;justify-content:flex-start}
+#ck-box{width:100%;display:flex;flex-direction:column;gap:8px}

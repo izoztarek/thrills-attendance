@@ -42,7 +42,7 @@ function packFor(g){
   const u=U[g.buyUnit];const sz=u&&u.k===kind?n(g.buyQty)*u.f:0;
   return sz>0&&sz!==1000&&sz!==1?{n:'عبوة',s:sz}:null;
 }
-const itemsAdmin=()=>K.ings.map(g=>{const pk=packFor(g);return {id:g.id,name:g.name,kind:g.kind||'p',pn:pk?pk.n:'',ps:pk?pk.s:0}});
+const itemsAdmin=()=>K.ings.map(g=>{const pk=packFor(g);return {id:g.id,name:g.name,kind:g.kind||'p',pn:pk?pk.n:'',ps:pk?pk.s:0,mn:n(K.cfg.min&&K.cfg.min[g.id])}});
 function itemsPub(){const p=T().S.pub&&T().S.pub._items;return p&&Array.isArray(p.items)?p.items:[]}
 const items=()=>K.ings.length?itemsAdmin():itemsPub();
 const itemOf=id=>items().find(x=>x.id===id);
@@ -302,9 +302,9 @@ function kSub(){
   K.kUnsub=S.db.collection('inv_batches').where('open','==',true).onSnapshot(q=>{K.kb=t.mapDocs(q);if(document.getElementById('kv')&&!KS.item)kDraw()},()=>{});
 }
 function kClose(){if(K.kUnsub){try{K.kUnsub()}catch(e){}K.kUnsub=null}K.kb=null;KS.staffId=null;KS.item=null;KS.log=[]}
-function kOpen(staffId){
+function kOpen(staffId,mode){
   const t=T(),st=t.S.staff.find(x=>x.id===staffId);if(!st)return;
-  Object.assign(KS,{staffId,name:st.name,mode:'recv',q:'',item:null,unit:null,exp:'none',log:[]});
+  Object.assign(KS,{staffId,name:st.name,mode:mode==='waste'?'waste':'recv',q:'',item:null,unit:null,exp:'none',log:[]});
   kSub();
   t.openModal('<div id="kv"></div>','wide');kDraw();
 }
@@ -425,6 +425,13 @@ document.addEventListener('change',e=>{
 /* بعد الـ modal ما يتقفل نوقف اشتراك التابلت */
 new MutationObserver(()=>{const m=document.getElementById('modal');if(m&&m.hidden&&K.kUnsub)kClose()}).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['hidden']});
 
+/* الخامات اللي تحت الحد الأدنى (للموظف عند الانصراف). null = مفيش حدود أدنى متظبطة */
+async function lowItems(){
+  const t=T(),S=t.S,its=itemsPub().filter(g=>g.mn>0);if(!its.length||!S.db)return null;
+  const q=await S.db.collection('inv_batches').where('open','==',true).get();
+  const bs=t.mapDocs(q).filter(b=>b.open!==false&&n(b.qtyLeft)>0);
+  return its.map(g=>({name:g.name,have:bs.filter(b=>b.ingId===g.id).reduce((a,b)=>a+n(b.qtyLeft),0),mn:g.mn,kind:g.kind||'p'})).filter(x=>x.have<x.mn).map(x=>({name:x.name,txt:x.have<=0?'خلصت':'فاضل '+fmtQty(x.have,x.kind)}));
+}
 function whoOpenK(){window.ThrillsX&&window.ThrillsX.whoOpen('inv')}
-window.ThrillsStock={tab,clear,sub,ensure,attention,summary,kioskOpen:kOpen,_t:{plan,state,K,KS,onHand,itemsPub}};
+window.ThrillsStock={tab,clear,sub,ensure,attention,summary,kioskOpen:kOpen,lowItems,hasItems:()=>itemsPub().length>0,_t:{plan,state,K,KS,onHand,itemsPub}};
 })();

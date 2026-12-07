@@ -65,7 +65,7 @@ service cloud.firestore {
     match /alerts/{id} {
       allow read: if isAdmin();
       allow create: if request.resource.data.keys().hasOnly(['kind','staffId','name','branch','msg','date','ts'])
-                    && request.resource.data.kind in ['late','early','absent','forgot','test']
+                    && request.resource.data.kind in ['late','early','absent','forgot','test','stock']
                     && request.resource.data.msg is string && request.resource.data.msg.size() < 300
                     && request.resource.data.ts == request.time;
       allow update, delete: if isAdmin();

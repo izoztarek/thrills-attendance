@@ -377,12 +377,30 @@ function showResult(r){
       body='<div class="ic out">'+WAVE+'</div><h2>مع السلامة يا '+esc(first)+'</h2><p>انصرافك اتسجل الساعة <b class="num">'+fmtT(r.outAt)+'</b></p>'+
         '<span class="pill">اشتغلت '+fmtDur((r.outAt-r.rec.inAt)/60000)+'</span>'+(r.early?' <span class="pill warn">انصراف بدري · بلّغت '+esc(r.early.to)+'</span>':'');
     }
+    if(r.kind==='out'&&window.ThrillsStock&&ThrillsStock.hasItems())body+='<div class="chk"><b>قبل ما تمشي، اتأكد:</b><button class="btn" id="ck-w">سجّلت كل الهدر؟</button><button class="btn" id="ck-r">سجّلت أي طلبية استلمتها؟</button><button class="btn" id="ck-l">في خامة خلصت أو قربت تخلص؟</button><small class="muted">ولو نسيت تسجّل طلب بيع، سجّله دلوقتي قبل ما تمشي.</small></div><div id="ck-box"></div>';
     body+='<div class="actions" style="justify-content:center"><button class="btn pri" data-act="close">تمام</button><button class="btn" id="undo">غلطت؟ تراجع</button></div><div class="bar-t"><i></i></div>';
   }
   openModal('<div class="result">'+body+'</div>');
   const u=$('#undo');
   if(u)u.onclick=async()=>{u.disabled=true;if(await wr(r.undo)){closeModal();toast('اتلغى التسجيل')}else u.disabled=false};
-  if(r.kind!=='err')resultT=setTimeout(closeModal,9000);
+  if(r.kind==='out'&&$('#ck-w')){
+    $('#ck-w').onclick=()=>{clearTimeout(resultT);ThrillsStock.kioskOpen(r.st.id,'waste')};
+    $('#ck-r').onclick=()=>{clearTimeout(resultT);ThrillsStock.kioskOpen(r.st.id,'recv')};
+    $('#ck-l').onclick=async e=>{
+      clearTimeout(resultT);const b=e.currentTarget,box=$('#ck-box');b.disabled=true;
+      let l=null;try{l=await ThrillsStock.lowItems()}catch(x){}
+      b.disabled=false;
+      if(l==null){box.innerHTML='<p class="muted">مش قادر أحمّل المخزون دلوقتي.</p>';return}
+      if(!l.length){box.innerHTML='<p class="pill ok">مفيش خامة ناقصة</p>';return}
+      box.innerHTML='<div class="list" style="width:100%">'+l.map(x=>'<div class="item"><div class="who"><b>'+esc(x.name)+'</b></div><span class="pill warn">'+esc(x.txt)+'</span></div>').join('')+'</div><button class="btn pri" id="ck-s">بلّغ المدير</button>';
+      $('#ck-s').onclick=async ev=>{
+        const bb=ev.currentTarget;bb.disabled=true;
+        const ok=await claimAlert('stock_'+r.st.id+'_'+Date.now(),'stock',r.st,'📦 '+r.st.name+' بلّغ عن خامات ناقصة: '+l.map(x=>x.name+' ('+x.txt+')').join('، ').slice(0,230));
+        bb.outerHTML=ok?'<p class="pill ok">اتبلّغ المدير</p>':'<p class="muted">ماتبعتش. كلّم المدير.</p>';
+      };
+    };
+  }
+  if(r.kind!=='err')resultT=setTimeout(closeModal,r.kind==='out'&&$('#ck-w')?60000:9000);
 }
 
 /* ---------- admin ---------- */
