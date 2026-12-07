@@ -54,6 +54,7 @@ try{S.me=localStorage.getItem('thrills.me')}catch(e){}
 let toastT;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},3500)}
 function setApp(html){
+  if(window.__splashHide&&(S.cfgErr||(S.loaded&&S.loaded.cfg&&S.authReady)))window.__splashHide();
   const a=document.activeElement,id=a&&a.id,ss=a&&a.selectionStart;
   $('#app').innerHTML=html;document.body.classList.toggle('adm',!!$('#app .shell'));clockUpdate();
   if(id){const n=$('#app #'+CSS.escape(id));if(n){n.focus();try{if(ss!=null)n.setSelectionRange(ss,ss)}catch(e){}}}
