@@ -32,7 +32,7 @@ function tab(){
   const exp=dr.rows.filter(x=>x.status!=='off'&&x.status!=='future').length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
   const h=new Date().getHours();
   const card=x=>'<article class="item"><div class="who" style="flex:1 1 220px"><div><b>'+x.title+'</b><small>'+x.note+'</small></div></div><div class="st"><span class="pill '+x.lvl+'">'+(x.lvl==='bad'?'مهم':'انتبه')+'</span>'+x.acts+'</div></article>';
-  return '<div><small class="muted">'+esc(fmtDate(S.today))+'</small><h2 style="font-size:1.4rem;margin:2px 0 0">'+(h<12?'صباح الخير':'مساء الخير')+' ✋</h2></div>'+
+  return '<div><small class="muted">'+esc(fmtDate(S.today))+'</small><h2 style="font-size:1.4rem;margin:2px 0 0">'+(h<12?'صباح الخير':'مساء الخير')+'</h2></div>'+
     '<section class="kpis"><div class="kpi-main"><div class="ring" style="--p:'+pc+'"><b class="num">'+pc+'%</b></div><div><b>الحضور النهارده</b><small class="muted">'+pr+' من '+exp+' موظف متوقع</small></div></div>'+
     '<div class="tiles"><div class="stat ok"><b class="num">'+c.in+'</b><span>جوه دلوقتي</span></div><div class="stat"><b class="num">'+c.done+'</b><span>خلصوا</span></div>'+
     '<div class="stat warn"><b class="num">'+c.late+'</b><span>متأخرين</span></div><div class="stat bad"><b class="num">'+c.absent+'</b><span>غايبين</span></div></div></section>'+

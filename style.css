@@ -1,22 +1,23 @@
 /* Layout: kiosk screen = clock + branch chips + big name tiles; PIN pad opens as a sheet. Manager area = tabs (day, reports, staff, settings). */
 :root{
-  --bg:#FFF6FA; --surface:#FFFFFF; --surface2:#FCE8F2; --ink:#14204A; --muted:#5A6488; --line:#EDD3E2;
-  --accent:#D1237B; --accent-ink:#FFFFFF;
-  --ok:#157A52; --ok-bg:#DDF5E9; --warn:#855400; --warn-bg:#FFEFC7; --bad:#B42F3F; --bad-bg:#FDE1E4;
-  --shadow:0 1px 2px rgba(20,32,74,.05),0 6px 18px rgba(20,32,74,.06);
+  --bg:#FBF3E6; --surface:#FFFCF6; --surface2:#F4E7D2; --ink:#2A1F33; --muted:#76665F; --line:#E2D0B8; --hard:#2A1F33;
+  --accent:#C92C69; --accent-ink:#FFFFFF; --butter:#F6C453; --mint:#8ED4B0; --peach:#F9B99A;
+  --ok:#2A7A4B; --ok-bg:#DDF1DF; --warn:#7F5200; --warn-bg:#FBE7B0; --bad:#B0342B; --bad-bg:#FADCD3;
+  --shadow:0 1px 0 rgba(42,31,51,.04);
+  --pop:3px 3px 0 var(--hard);
   --f-display:'Baloo Bhaijaan 2','IBM Plex Sans Arabic',Tahoma,sans-serif;
   --f-body:'IBM Plex Sans Arabic',Tahoma,system-ui,sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#0E1430; --surface:#172046; --surface2:#222C5C; --ink:#F7EFF4; --muted:#A9B3D6; --line:#2B3668;
-  --accent:#FF5CA8; --accent-ink:#2A0A1A;
-  --ok:#5FD6A0; --ok-bg:#12382B; --warn:#FFC857; --warn-bg:#3D3010; --bad:#FF8A98; --bad-bg:#40161D;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.3); color-scheme:dark}}
+  --bg:#1E1614; --surface:#2A201D; --surface2:#382B26; --ink:#FBEFE0; --muted:#B9A596; --line:#4B3B33; --hard:#0C0807;
+  --accent:#FF7FA8; --accent-ink:#35101D; --butter:#F2C25A; --mint:#7CCBA5; --peach:#F0A585;
+  --ok:#7ADBA6; --ok-bg:#1F3A2B; --warn:#FFC857; --warn-bg:#3F3112; --bad:#FF9A8C; --bad-bg:#42201B;
+  --shadow:0 1px 0 rgba(0,0,0,.2); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#0E1430; --surface:#172046; --surface2:#222C5C; --ink:#F7EFF4; --muted:#A9B3D6; --line:#2B3668;
-  --accent:#FF5CA8; --accent-ink:#2A0A1A;
-  --ok:#5FD6A0; --ok-bg:#12382B; --warn:#FFC857; --warn-bg:#3D3010; --bad:#FF8A98; --bad-bg:#40161D;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.3); color-scheme:dark}
+  --bg:#1E1614; --surface:#2A201D; --surface2:#382B26; --ink:#FBEFE0; --muted:#B9A596; --line:#4B3B33; --hard:#0C0807;
+  --accent:#FF7FA8; --accent-ink:#35101D; --butter:#F2C25A; --mint:#7CCBA5; --peach:#F0A585;
+  --ok:#7ADBA6; --ok-bg:#1F3A2B; --warn:#FFC857; --warn-bg:#3F3112; --bad:#FF9A8C; --bad-bg:#42201B;
+  --shadow:0 1px 0 rgba(0,0,0,.2); color-scheme:dark}
 
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;direction:rtl;
@@ -335,3 +336,94 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
 button,a,label,.tile,.dk,.chip,[role=button],[data-act],[data-sk],[data-xa],[data-k]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 input,select,textarea,.inp{font-size:max(16px,1em)}
 input[type=date]{width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-align:center}
+
+
+/* ===== Warm, cozy & playful: ورق كريمي، حدود واضحة، ظل صلب بدل الظل الناعم، من غير تدرجات ===== */
+.btn,.chip,.tab,.tile,.key,.dk,.nv,.stp button,.bigbtn{transition:transform .08s,box-shadow .08s,background .15s,border-color .15s,color .15s}
+.btn{border:2px solid var(--hard);border-radius:14px;box-shadow:var(--pop);font-weight:700}
+.btn:hover{border-color:var(--hard);background:var(--surface2)}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--hard)}
+.btn.pri{background:var(--accent);border-color:var(--hard);color:var(--accent-ink)}
+.btn.pri:hover{background:var(--accent);filter:brightness(1.06)}
+.btn.bad{border-color:var(--bad);box-shadow:3px 3px 0 var(--bad)}
+.btn[disabled]{box-shadow:none}
+.btn.sm{box-shadow:2px 2px 0 var(--hard)}
+.btn.sm:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--hard)}
+.inp{border:2px solid var(--line);border-radius:12px;background:var(--surface)}
+.inp:focus{border-color:var(--hard);box-shadow:3px 3px 0 var(--accent)}
+.chip{border:2px solid var(--line);border-radius:12px}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--hard);box-shadow:2px 2px 0 var(--hard)}
+.subtabs .chip{border-color:var(--line);background:var(--surface)}
+.subtabs .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--hard)}
+.logo{color:var(--accent);text-shadow:2px 2px 0 var(--butter)}
+
+/* كروت */
+.tile{border:2px solid var(--hard);border-radius:18px;box-shadow:var(--pop);background:var(--surface)}
+.tile:hover{border-color:var(--hard);background:var(--surface2)}
+.tile:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--hard)}
+.tile.in{border-color:var(--hard);background:var(--mint)}
+.tile.in .av{background:var(--surface);color:var(--ok)}
+.tile.in .tst{color:var(--hard)}
+.tile.in .tname{color:var(--hard)}
+.av{background:var(--butter);color:var(--hard);border:2px solid var(--hard)}
+.empty{border:2px dashed var(--line);border-radius:18px}
+.sec,.stat,.kpi-main,.oc,.cartbar,.scroll,.ctrl,.panel .list{border:2px solid var(--line);border-radius:16px;box-shadow:none}
+.sec{background:var(--surface)}
+.kpi-main{border-color:var(--hard);box-shadow:var(--pop)}
+.cartbar{border-color:var(--hard);box-shadow:var(--pop)}
+.stat{padding-inline-start:20px}
+.stat::before{width:5px}
+.line,.cl,.sum,.acf .xr{border:2px solid var(--line);border-radius:14px}
+.bkc{border:2px solid var(--line);border-radius:14px}
+.bkc.ok{border-color:var(--ok)}
+.dk{border:2px solid var(--line);border-radius:14px}
+.dk:hover{border-color:var(--hard)}
+.pill{border-radius:10px;font-weight:700}
+.tabs{border-radius:14px;background:var(--surface2);border:2px solid var(--line)}
+.tab{border-radius:10px}
+.tab[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:none;border:2px solid var(--hard)}
+
+/* نافذة منبثقة */
+.scrim{background:rgba(42,31,51,.5)}
+.sheet{border:2px solid var(--hard);border-bottom:0;border-radius:24px 24px 0 0;box-shadow:none;background:var(--surface)}
+@media (min-width:640px){.sheet{border:2px solid var(--hard);border-radius:22px;box-shadow:6px 6px 0 var(--hard)}}
+
+/* PIN */
+.key{border:2px solid var(--hard);border-radius:16px;background:var(--surface);box-shadow:2px 2px 0 var(--hard)}
+.key:active{transform:translate(2px,2px);box-shadow:none;background:var(--butter)}
+.key.sm{color:var(--muted);box-shadow:none;border-color:var(--line)}
+.dot{border-color:var(--hard)}
+.dot.on{background:var(--accent)}
+
+/* زرار الحضور/الانصراف الكبير */
+.bigbtn{border:3px solid var(--hard);border-radius:28px;box-shadow:6px 6px 0 var(--hard);background:var(--accent)}
+.bigbtn:active{transform:translate(5px,5px);box-shadow:1px 1px 0 var(--hard)}
+.bigbtn.out{background:var(--butter);color:var(--hard)}
+.result .ic{border:3px solid var(--hard)}
+
+/* القائمة الجانبية */
+.side{background:var(--surface);backdrop-filter:none;border-top:2px solid var(--hard)}
+.nv{border-radius:12px}
+.nv[aria-selected="true"]{background:var(--butter);color:var(--hard)}
+.nv[aria-selected="true"] svg{color:var(--hard)}
+@media (min-width:900px){
+  .side{border-top:0;border-inline-end:2px solid var(--hard);background:var(--surface)}
+  .nv[aria-selected="true"],.nv[aria-selected="true"] svg{background:var(--butter);color:var(--hard)}
+  .nv[aria-selected="true"]{border:2px solid var(--hard);box-shadow:2px 2px 0 var(--hard)}
+}
+
+/* من غير تدرجات */
+.best{background:var(--warn-bg);border:2px solid var(--hard);border-radius:16px}
+.best .star{background:var(--butter);color:var(--hard);border:2px solid var(--hard)}
+.bar-r .bt{border-radius:6px;background:var(--surface2);border:1.5px solid var(--line)}
+.bar-r .bt i{border-radius:4px;background:var(--accent)}
+.ring{background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--surface2) 0);border:2px solid var(--hard)}
+.ring b{border:2px solid var(--hard)}
+.toast{background:var(--hard);color:var(--surface);border-radius:12px;box-shadow:3px 3px 0 var(--accent)}
+.fnote{border-radius:10px}
+.stp button{border:2px solid var(--hard);border-radius:12px;background:var(--surface);box-shadow:2px 2px 0 var(--hard)}
+.stp button:active{transform:translate(2px,2px);box-shadow:none}
+.stp.on button:last-child{background:var(--accent);color:var(--accent-ink)}
+.tbl th{background:var(--surface2);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.btn:active,.tile:active,.key:active,.bigbtn:active{transform:none}}
+.sec .list,.sec .scroll{border:0;box-shadow:none;padding-inline:0;border-radius:0;background:transparent}
