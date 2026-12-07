@@ -853,7 +853,7 @@ function cfgForm(setup){
     '<div class="err" id="c-err"></div><div class="actions"><button class="btn pri" data-act="cfg-save" id="c-save">'+(setup?'ابدأ':'حفظ الإعدادات')+'</button></div>';
 }
 function setupHTML(){return '<main class="panel"><h2>إعداد أولي</h2><p class="muted" style="margin:0">خطوة واحدة بس. بعدها تضيف الموظفين من لوحة المدير.</p>'+cfgForm(true)+'</main>'}
-function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);return cfgForm(false)+(window.ThrillsX?window.ThrillsX.backupBox():'')}
+function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);return cfgForm(false)+(window.ThrillsX?window.ThrillsX.themeBox()+window.ThrillsX.backupBox():'')}
 async function saveCfg(setup){
   const d=S.draft,err=m=>{const e=$('#c-err');if(e)e.textContent=m};
   const branches=d.branches.map(b=>({id:b.id,name:b.name.trim()})).filter(b=>b.name);

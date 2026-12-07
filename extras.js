@@ -172,6 +172,13 @@ async function swapCancelReq(id){const t=T();if(await t.wr(()=>t.S.db.doc('swapr
 
 /* ---------- نسخة احتياطية ---------- */
 const COLS=['config','staff','attendance','alerts','closings','expenses','orders','ingredients','recipes','recipebook','costcfg','pay','payitems','paycfg','paymonths','acfg','swapreqs','pub','audit','inv_batches','inv_moves','inv_cfg'];
+function curTheme(){try{return localStorage.getItem('thrills.theme')==='dark'?'dark':'light'}catch(e){return 'light'}}
+function setTheme(v){try{localStorage.setItem('thrills.theme',v)}catch(e){}document.documentElement.setAttribute('data-theme',v);const m=document.querySelector('meta[name=theme-color]');if(m)m.content=v==='dark'?'#211C1B':'#FAF5EE'}
+function themeBox(){
+  const c=curTheme();
+  return '<section class="sec"><h3>المظهر</h3><small>الافتراضي فاتح. الاختيار بيتحفظ على الجهاز ده بس.</small>'+
+    '<div class="chips" style="flex-wrap:wrap"><button class="chip" data-xa="theme" data-v="light" aria-pressed="'+(c==='light')+'">فاتح</button><button class="chip" data-xa="theme" data-v="dark" aria-pressed="'+(c==='dark')+'">داكن</button></div></section>';
+}
 function backupBox(){
   return '<section class="sec"><h3>نسخة احتياطية</h3><small>بتنزّل ملف فيه كل بيانات النظام (الموظفين والحضور والمرتبات والطلبات والتقفيلات...). خد نسخة كل أسبوع واحتفظ بيها بعيد عن الموبايل.</small>'+
     '<div class="actions"><button class="btn pri" data-xa="backup">نزّل نسخة احتياطية</button></div><div id="bk-st" class="muted"></div></section>';
@@ -210,6 +217,7 @@ function whoPick(kind,id){
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-xa]');if(!b)return;const a=b.dataset.xa,t=T();if(!t)return;
   switch(a){
+    case 'theme':setTheme(b.dataset.v);document.querySelectorAll('[data-xa=theme]').forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.v===b.dataset.v)));break;
     case 'who-swap':whoOpen('swap');break;
     case 'who-rec':whoOpen('rec');break;
     case 'who-inv':whoOpen('inv');break;
@@ -228,5 +236,5 @@ document.addEventListener('click',async e=>{
   }
 });
 
-window.ThrillsX={tabLedger,backupBox,bestBanner,myRecord,whoOpen};
+window.ThrillsX={tabLedger,backupBox,themeBox,bestBanner,myRecord,whoOpen};
 })();
