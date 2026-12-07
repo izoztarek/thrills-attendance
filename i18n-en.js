@@ -1341,5 +1341,11 @@ window.TIDY_EN={
 "مناسب لموبايلك إنت بس.": "Only for your own phone.",
 "اكتب الإيميل": "Enter your email",
 "اكتب الباسورد": "Enter your password",
-"إظهار الباسورد": "Show password"
+"إظهار الباسورد": "Show password",
+"اختار الشهر": "Choose month",
+"اختار اليوم": "Choose day",
+"السنة اللي قبلها": "Previous year",
+"السنة اللي بعدها": "Next year",
+"امبارح": "Yesterday",
+"بكرة": "Tomorrow"
 };

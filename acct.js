@@ -45,7 +45,7 @@ function refresh(){
 }
 function tab(name){sub();return ready()?tabHTML(name):'<div class="empty">جاري التحميل...</div>'}
 function monthBar(){
-  return '<div class="ctrl"><button class="btn sm" data-aa="mprev">← الشهر اللي قبله</button><b class="mname">'+fmtMonth(A.month)+'</b><button class="btn sm" data-aa="mnext">الشهر اللي بعده →</button></div>';
+  return '<div class="ctrl stp-row">'+T().monthStepper(A.month,fmtMonth(A.month),'data-aa="mprev"','data-aa="mnext"','data-aa="mpick"')+'</div>';
 }
 const defDate=()=>{const S=T().S,[a,b]=range(A.month);return S.today<a||S.today>b?b:S.today};
 const titleOf=x=>(x.note&&String(x.note).trim())||x.cat||'مصروف';
@@ -173,6 +173,7 @@ document.addEventListener('click',async e=>{
   switch(a){
     case 'mprev':setMonth(shiftM(A.month,-1));break;
     case 'mnext':setMonth(shiftM(A.month,1));break;
+    case 'mpick':t.pickMonth(A.month,setMonth);break;
     case 'xquick':e.preventDefault();await saveQuick();break;
     case 'xedit':xForm(el.dataset.id);break;
     case 'xsave':await saveX();break;

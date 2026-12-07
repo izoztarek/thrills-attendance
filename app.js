@@ -59,6 +59,35 @@ function setApp(html){
   if(id){const n=$('#app #'+CSS.escape(id));if(n){n.focus();try{if(ss!=null)n.setSelectionRange(ss,ss)}catch(e){}}}
 }
 let keyHandler=null,resultT=null;
+
+/* ---------- اختيار اليوم والشهر (مكوّن موحّد) ---------- */
+const CHV={prev:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',next:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>'};
+function stepperHTML(o){   // o: {label,sub,prev,next,mid,nextOff,prevTxt,nextTxt,midHTML}
+  return '<div class="stp" role="group">'+
+    '<button type="button" class="stp-b" '+o.prev+' aria-label="'+esc(o.prevTxt)+'">'+CHV.prev+'</button>'+
+    '<div class="stp-mid">'+(o.midHTML||'<button type="button" class="stp-pick" '+o.mid+' aria-haspopup="dialog"><b class="stp-l">'+esc(o.label)+'</b>'+(o.sub?'<small class="stp-s">'+esc(o.sub)+'</small>':'')+'<svg class="stp-c" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>')+'</div>'+
+    '<button type="button" class="stp-b" '+o.next+(o.nextOff?' disabled':'')+' aria-label="'+esc(o.nextTxt)+'">'+CHV.next+'</button></div>';
+}
+function dayStepper(k){
+  const sub=k===S.today?'النهارده':k===addDays(S.today,-1)?'امبارح':k===addDays(S.today,1)?'بكرة':'';
+  const mid='<label class="stp-pick stp-date"><b class="stp-l">'+esc(fmtDate(k))+'</b>'+(sub?'<small class="stp-s">'+sub+'</small>':'')+'<svg class="stp-c" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><input id="adate" type="date" value="'+k+'" aria-label="اختار اليوم"></label>';
+  return stepperHTML({midHTML:mid,prev:'data-act="d-prev"',next:'data-act="d-next"',nextOff:k>=S.today,prevTxt:'اليوم اللي قبله',nextTxt:'اليوم اللي بعده'})+(k!==S.today?'<button type="button" class="stp-now" data-act="d-today">النهارده</button>':'');
+}
+function monthStepper(m,label,prev,next,mid){
+  return stepperHTML({label,prev,next,mid,nextOff:m>=S.today.slice(0,7),prevTxt:'الشهر اللي قبله',nextTxt:'الشهر اللي بعده'});
+}
+function pickMonth(cur,cb){
+  let y=Number(cur.slice(0,4));const nowM=S.today.slice(0,7),nowY=Number(nowM.slice(0,4));
+  const draw=()=>{
+    const names=[];for(let i=0;i<12;i++)names.push(new Date(2000,i,1).toLocaleDateString(window.TLOC,{month:'long'}));
+    const grid=names.map((nm,i)=>{const mk=y+'-'+String(i+1).padStart(2,'0');return '<button type="button" class="mp-m" data-mp="'+mk+'" aria-pressed="'+(mk===cur)+'"'+(mk>nowM?' disabled':'')+(mk===nowM?' data-now="1"':'')+'>'+esc(nm)+'</button>'}).join('');
+    openModal('<h2>اختار الشهر</h2><div class="mp-y"><button type="button" class="stp-b" data-mpy="-1" aria-label="السنة اللي قبلها">'+CHV.prev+'</button><b class="num">'+y+'</b><button type="button" class="stp-b" data-mpy="1"'+(y>=nowY?' disabled':'')+' aria-label="السنة اللي بعدها">'+CHV.next+'</button></div><div class="mp-g">'+grid+'</div><div class="actions"><button class="btn" data-mp="'+nowM+'">الشهر ده</button><button class="btn" data-act="close">إلغاء</button></div>');
+    const m=document.querySelector('#modal');if(!m)return;
+    m.querySelectorAll('[data-mpy]').forEach(b=>b.onclick=()=>{y+=Number(b.dataset.mpy);draw()});
+    m.querySelectorAll('[data-mp]').forEach(b=>b.onclick=()=>{closeModal();cb(b.dataset.mp)});
+  };
+  draw();
+}
 function openModal(html,cls){
   const m=$('#modal');m.innerHTML='<div class="scrim" data-act="close" aria-hidden="true"></div><div class="sheet '+(cls||'')+'" role="dialog" aria-modal="true">'+html+'</div>';m.hidden=false;
 }
@@ -645,8 +674,7 @@ function tabToday(){
   const k=S.adm.date,{rows,c}=dayRows(k,S.adm.branch);
   const pill=x=>({in:'<span class="pill ok">جوه دلوقتي</span>',done:'<span class="pill">خلّص</span>',absent:'<span class="pill bad">غايب</span>',
     wait:'<span class="pill">لسه ميعاده ماجاش</span>',off:'<span class="pill">إجازة</span>',future:'<span class="pill">—</span>'}[x.status]);
-  return '<div class="ctrl"><button class="btn sm" data-act="d-prev">اليوم اللي قبله</button><label class="f" style="flex:0 1 170px"><input id="adate" class="inp" type="date" value="'+k+'"></label>'+
-    '<button class="btn sm" data-act="d-next">اليوم اللي بعده</button>'+(k!==S.today?'<button class="btn sm" data-act="d-today">النهارده</button>':'')+
+  return '<div class="ctrl stp-row">'+dayStepper(k)+'</div><div class="ctrl">'+
     '<button class="btn sm" data-act="swap-open" style="margin-inline-start:auto">تبديل شيفت</button><button class="btn sm" data-xa="fin-open">+ بند مالي</button><button class="btn sm pri" data-act="rec-new">+ تسجيل يدوي</button></div>'+
     (function(){const fl=forgotList();return fl.length?'<div class="best" style="background:var(--warn-bg,#F3E6C3);color:inherit"><b>'+fl.length+' تسجيل حضور من غير انصراف</b><small class="muted">'+fl.slice(0,5).map(r=>esc(r.name)+' ('+esc(r.date)+')').join('، ')+'</small><div class="actions">'+fl.slice(0,5).map(r=>'<button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفل '+esc(r.name.split(' ')[0])+' '+esc(r.date.slice(5))+'</button>').join('')+'</div></div>':''})()+
     '<h2 style="font-size:1.3rem">'+esc(fmtDate(k))+'</h2>'+branchChips(S.adm.branch,'a-chip')+
@@ -1113,7 +1141,8 @@ async function boot(){
   setInterval(sweep,60000);setTimeout(sweep,10000);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
-window.__T={dayStatus,dayRows,forgotList,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
+document.addEventListener('click',e=>{const i=e.target;if(i&&i.matches&&i.matches('.stp-date input')&&i.showPicker){try{i.showPicker()}catch(x){}}});
+window.__T={monthStepper,pickMonth,dayStatus,dayRows,forgotList,swapOf,swTxt,shiftIdOn,hoursOf,shiftAt,doAction,isOffOn,openPin,S,$,esc,toast,wr,offsetOf,atTime,addDays,fromKey,OPEN_MAX,DAYS,fmtDateY,shiftOf,fmtHM,hm,push,openModal,closeModal,mapDocs,fmtT,fmtDate,fmtDur,dkey,uid,brName,hashPin,newTopic,setApp,head,render,norm,adminBody};
 boot();
 
 

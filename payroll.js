@@ -137,7 +137,7 @@ function tabPayroll(){
   loadRecs();
   const {esc}=T();const snap=P.months[P.month],locked=!!(snap&&snap.locked);
   const head='<h2 style="font-size:1.3rem">مرتبات '+fmtMonth(P.month)+'</h2>'+
-    '<div class="ctrl"><button class="btn sm" data-pa="mprev">← الشهر اللي قبله</button><button class="btn sm" data-pa="mnext">الشهر اللي بعده →</button>'+
+    '<div class="ctrl stp-row">'+T().monthStepper(P.month,fmtMonth(P.month),'data-pa="mprev"','data-pa="mnext"','data-pa="mpick"')+'</div><div class="ctrl">'+
     '<span class="pill '+(locked?'ok':'warn')+'">'+(locked?'مقفول':'مفتوح')+'</span><small class="muted">يُصرف '+payDateTxt(P.month)+'</small></div>';
   if(!locked&&(P.recsFor!==P.month||!P.recs))return head+'<div class="empty">جاري تحميل الحضور...</div>';
   const rs=rows(),tot=a=>rs.reduce((x,r)=>x+(a(r)||0),0);
@@ -297,6 +297,7 @@ document.addEventListener('click',async e=>{
   switch(a){
     case 'mprev':setMonth(shiftM(P.month,-1));break;
     case 'mnext':setMonth(shiftM(P.month,1));break;
+    case 'mpick':t.pickMonth(P.month,setMonth);break;
     case 'det':openDetail(el.dataset.id);break;
     case 'add':form(el.dataset.t,P.openId||P.lastId);break;
     case 'formback':{const id=P.form&&P.form.staffId;P.form=null;if(id)openDetail(id);else closeModal()}break;
