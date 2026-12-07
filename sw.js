@@ -1,5 +1,5 @@
 // Service worker: يخلّي التطبيق يفتح حتى لو النت واقع، ويحدّث نفسه لما النت يرجع.
-const V = 'thrills-v43';
+const V = 'thrills-v44';
 const SHELL = ['./', 'index.html', 'style.css', 'i18n.js', 'i18n-en.js', 'app.js', 'orders.js', 'book.js', 'costs.js', 'stock.js', 'home.js', 'payroll.js', 'extras.js', 'acct.js', 'firebase-config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const CDN = /^(www\.gstatic\.com\/firebasejs\/|fonts\.googleapis\.com\/|fonts\.gstatic\.com\/)/;
 

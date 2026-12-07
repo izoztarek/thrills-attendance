@@ -55,20 +55,54 @@ function bestBanner(){
   const S=T().S,b=S.pub&&S.pub._best;if(!b||!b.name)return '';
   return '<div class="best"><span class="star" aria-hidden="true">★</span><div><b>الموظف المثالي'+(b.label?' · '+T().esc(b.label):'')+'</b><span>'+T().esc(b.name)+(b.note?' — '+T().esc(b.note):'')+'</span></div></div>';
 }
-function myRecord(meId){
-  const t=T(),{S,esc,openModal}=t,st=S.staff.find(x=>x.id===meId);if(!st)return;
-  const p=S.pub&&S.pub[meId],best=S.pub&&S.pub._best&&S.pub._best.staffId===meId;
+const MS={};   // حالة شاشة سجلي: الموظف والشهر
+const monthOf=(k,back)=>{const p=k.split('-').map(Number);const d=new Date(p[0],p[1]-1-(back||0),1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+function myRecord(meId,month){
+  const t=T(),{S}=t;if(!S.staff.find(x=>x.id===meId))return;
+  MS.id=meId;MS.month=month||S.today.slice(0,7);MS.recs=null;
+  recDraw();
+  const m=MS.month;
+  S.db.collection('attendance').where('date','>=',m+'-01').where('date','<=',m+'-31').get()
+    .then(q=>{if(MS.month!==m||MS.id!==meId)return;MS.recs=t.mapDocs(q).filter(r=>r.staffId===meId);recDraw()})
+    .catch(()=>{if(MS.month!==m)return;MS.recs=[];MS.err=true;recDraw()});
+}
+function recDraw(){
+  const t=T(),{S,esc,openModal,fmtT,fmtDate,fmtDur,dkey}=t,st=S.staff.find(x=>x.id===MS.id);if(!st)return;
+  const m=MS.month,cur=S.today.slice(0,7),prev=monthOf(cur,1);
+  const chips='<div class="chips" role="group"><button class="chip" data-xa="rec-month" data-m="'+cur+'" aria-pressed="'+(m===cur)+'">الشهر ده</button><button class="chip" data-xa="rec-month" data-m="'+prev+'" aria-pressed="'+(m===prev)+'">الشهر اللي فات</button></div>';
   let body;
-  if(!p)body='<div class="empty">لسه مفيش سجل منشور ليك. المدير بينشره كل شهر.</div>';
+  if(MS.recs==null)body='<div class="empty">بيحمّل...</div>';
   else{
-    const bon=(p.lines||[]).filter(l=>l.k==='bonus'),pen=(p.lines||[]).filter(l=>l.k==='penalty');
-    const row=l=>'<div class="item" style="padding:8px 0"><span>'+esc(String(l.label||'').replace(/^(مكافأة|جزاء)( - )?/,'')||(l.k==='bonus'?'مكافأة':'جزاء'))+'</span><b class="num" style="margin-inline-start:auto;color:var('+(l.k==='bonus'?'--ok':'--bad')+')">'+(l.k==='bonus'?'+':'−')+nf(Math.abs(l.c)/100)+' ج</b></div>';
-    body='<div class="tiles"><div class="stat ok"><b class="num">'+(p.present||0)+'</b><span>يوم حضور</span></div><div class="stat warn"><b class="num">'+(p.late||0)+'</b><span>مرات تأخير</span></div>'+
-      '<div class="stat bad"><b class="num">'+(p.absent||0)+'</b><span>غياب</span></div><div class="stat"><b class="num">'+(p.forgot||0)+'</b><span>نسيان انصراف</span></div></div>'+
-      '<h3>مكافآت ('+nf(p.bonus||0)+' ج)</h3>'+(bon.length?'<div class="list">'+bon.map(row).join('')+'</div>':'<small class="muted">مفيش.</small>')+
-      '<h3>جزاءات ('+nf(p.penalty||0)+' ج)</h3>'+(pen.length?'<div class="list">'+pen.map(row).join('')+'</div>':'<small class="muted">مفيش.</small>');
+    const recs=MS.recs,start=dkey(st.createdAt||0),days=[];
+    const last=m===cur?S.today:m+'-31';
+    let late=0,lateMin=0,forgot=0,early=0,absent=0,present=0,mins=0;
+    for(let d=1;d<=31;d++){
+      const k=m+'-'+String(d).padStart(2,'0');if(k>last||k>S.today)break;
+      const rs=recs.filter(r=>r.date===k).sort((a,b)=>a.inAt-b.inAt);
+      if(rs.length){
+        present++;
+        rs.forEach(r=>{if(r.lateMin>0){late++;lateMin+=r.lateMin}if(r.early)early++;
+          if(r.outAt)mins+=Math.max(0,(r.outAt-r.inAt)/60000);else if(Date.now()-r.inAt>=t.OPEN_MAX)forgot++});
+        days.push({k,rs});
+      }else if(k>=start&&t.dayStatus(st,rs,k)==='absent'){absent++;days.push({k,rs:[],absent:true})}
+    }
+    const row=x=>{
+      if(x.absent)return '<div class="item" style="padding:8px 0"><b>'+esc(fmtDate(x.k))+'</b><span class="pill bad" style="margin-inline-start:auto">مفيش حضور</span></div>';
+      return x.rs.map(r=>'<div class="item" style="padding:8px 0;flex-wrap:wrap"><b>'+esc(fmtDate(x.k))+'</b><span class="num muted">'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):'لسه')+'</span>'+
+        '<span style="margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap">'+(r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+(r.early?'<span class="pill">انصراف بدري</span>':'')+
+        (!r.outAt&&Date.now()-r.inAt>=t.OPEN_MAX?'<span class="pill bad">من غير انصراف</span>':'')+'</span></div>').join('')};
+    body='<div class="tiles"><div class="stat ok"><b class="num">'+present+'</b><span>يوم حضور</span></div><div class="stat warn"><b class="num">'+late+'</b><span>مرات تأخير'+(lateMin?' · '+fmtDur(lateMin):'')+'</span></div>'+
+      '<div class="stat bad"><b class="num">'+absent+'</b><span>أيام من غير حضور</span></div><div class="stat"><b class="num">'+forgot+'</b><span>نسيان انصراف</span></div></div>'+
+      '<small class="muted">ساعات الشغل: <b class="num">'+nf(Math.round(mins/6)/10)+'</b> ساعة'+(early?' · انصراف بدري '+early+' مرة':'')+'</small>'+
+      '<h3>الأيام</h3>'+(days.length?'<div class="list">'+days.slice().reverse().map(row).join('')+'</div>':'<small class="muted">مفيش تسجيلات في الشهر ده.</small>');
   }
-  openModal('<h2>سجلي'+(p?' · '+esc(p.month||''):'')+'</h2>'+(best?'<div class="best"><span class="star">★</span><div><b>مبروك! إنت الموظف المثالي</b></div></div>':'')+body+
+  // من المدير: الموظف المثالي والمكافآت والجزاءات
+  const p=S.pub&&S.pub[MS.id],pm=p&&p.month===m?p:null,best=S.pub&&S.pub._best&&S.pub._best.staffId===MS.id;
+  const lrow=l=>'<div class="item" style="padding:8px 0"><span>'+esc(String(l.label||'').replace(/^(مكافأة|جزاء)( - )?/,'')||(l.k==='bonus'?'مكافأة':'جزاء'))+'</span><b class="num" style="margin-inline-start:auto;color:var('+(l.k==='bonus'?'--ok':'--bad')+')">'+(l.k==='bonus'?'+':'−')+nf(Math.abs(l.c)/100)+' ج</b></div>';
+  const bon=pm?(pm.lines||[]).filter(l=>l.k==='bonus'):[],pen=pm?(pm.lines||[]).filter(l=>l.k==='penalty'):[];
+  const mgr='<h3>مكافآت ('+nf(pm?pm.bonus||0:0)+' ج)</h3>'+(bon.length?'<div class="list">'+bon.map(lrow).join('')+'</div>':'<small class="muted">مفيش.</small>')+
+    '<h3>جزاءات ('+nf(pm?pm.penalty||0:0)+' ج)</h3>'+(pen.length?'<div class="list">'+pen.map(lrow).join('')+'</div>':'<small class="muted">مفيش.</small>');
+  openModal('<h2>سجلي · '+esc(st.name)+'</h2>'+(best?'<div class="best"><span class="star">★</span><div><b>مبروك! إنت الموظف المثالي</b></div></div>':'')+chips+body+mgr+
     '<div class="actions"><button class="btn" data-act="close">قفل</button></div>','wide');
 }
 
@@ -145,7 +179,7 @@ function tabLedger(){
     '<label class="f">الشهر<input id="xb-lbl" class="inp" value="'+esc(P?P.month():'')+'" autocomplete="off"></label></div>'+
     '<label class="f">ملاحظة (اختياري)<input id="xb-note" class="inp" autocomplete="off" placeholder="مثلاً: ولا يوم تأخير وعمل ممتاز"></label>'+
     '<div class="actions"><button class="btn pri" data-xa="best-set">اعتمد الموظف المثالي</button>'+(best?'<button class="btn bad" data-xa="best-clear">شيل</button>':'')+'<button class="btn" data-xa="pub-now">نشر سجل الباريستا</button></div>'+
-    '<small>"نشر سجل الباريستا" بيحدّث شاشة "سجلي" عند الموظفين (حضور وتأخير ومكافآت وجزاءات من غير مرتبات).</small></section>';
+    '<small>الحضور والتأخير بيظهروا للموظف في "سجلي" لوحدهم. المكافآت والجزاءات بتتحدّث لما تسجّل بند، و"نشر سجل الباريستا" لو عايز تحدّثها يدوي.</small></section>';
   return '<div class="actions"><button class="btn pri" data-xa="fin-open">+ تسجيل بند مالي</button><button class="btn" data-act="swap-open">تبديل شيفت (مدير)</button></div>'+idl+swaps+fin+auditBox();
 }
 /* سجل تدقيق الحضور: كل تعديل/حذف/تسجيل يدوي من المدير */
@@ -225,6 +259,7 @@ document.addEventListener('click',async e=>{
     case 'swap-me':swapOpen(t.S.me);break;
     case 'swap-go':await swapGo();break;
     case 'my-rec':myRecord(t.S.me);break;
+    case 'rec-month':myRecord(MS.id,b.dataset.m);break;
     case 'fin-open':await finOpen();break;
     case 'fin-type':if(state.fin){const keep=document.getElementById('fn-st');if(keep)state.fin.staff=keep.value;state.fin.type=b.dataset.k;finDraw()}break;
     case 'fin-save':await finSave();break;

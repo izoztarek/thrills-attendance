@@ -1307,5 +1307,16 @@ window.TIDY_EN={
 "تاريخ الانتهاء فات": "The expiry date has passed",
 "ماتسجّلش. جرّب تاني": "Not recorded. Try again",
 "فاضل": "Remaining",
-"؟": "?"
+"؟": "?",
+"مفيش حضور": "No clock-in",
+"أيام من غير حضور": "Days without clock-in",
+"انصراف بدري": "Left early",
+"من غير انصراف": "No clock-out",
+"ساعات الشغل:": "Work hours:",
+"مرة": "times",
+"الأيام": "Days",
+"مفيش تسجيلات في الشهر ده.": "No records this month.",
+"الحضور والتأخير بيظهروا للموظف في": "Attendance and lateness show to the employee in",
+"لوحدهم. المكافآت والجزاءات بتتحدّث لما تسجّل بند، و": "on their own. Bonuses and penalties update when you record an item, and",
+"لو عايز تحدّثها يدوي.": "if you want to refresh them manually."
 };
