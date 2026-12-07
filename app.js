@@ -293,8 +293,30 @@ function pick(id){
   openPin({key:id,name:st.name,title:o?'سجّل انصرافك':'سجّل حضورك',hint:o?'حاضر من '+fmtT(o.inAt)+'. اكتب رقمك السري':'اكتب رقمك السري',
     verify:p=>hashPin(st.id,p).then(h=>h===st.pinHash),onOk:()=>doAction(st)});
 }
+/* ---------- قفل الحضور على لوكيشن المحل ---------- */
+function getPos(){return new Promise((ok,no)=>{
+  if(!navigator.geolocation)return no({code:0});
+  navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy||0}),e=>no(e),{enableHighAccuracy:true,timeout:15000,maximumAge:0})})}
+const distM=(a,b,c,d)=>{const R=6371000,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const geoMsg=e=>e&&e.code===1?'لازم تسمح للموقع (Location) للصفحة من إعدادات المتصفح':'مش قادر أحدد مكانك. شغّل الـ GPS وجرّب تاني';
+async function geoOk(st){
+  if(!S.cfg||!S.cfg.geoLock)return true;
+  const b=(S.cfg.branches||[]).find(x=>x.id===devBranch(st));
+  if(!b||b.lat==null||b.lng==null)return true;
+  const rad=S.cfg.geoRadius||150;
+  let p;try{p=await getPos()}catch(e){return geoBlock(st,geoMsg(e))}
+  const d=distM(p.lat,p.lng,b.lat,b.lng);
+  if(d-Math.min(p.acc,60)<=rad)return true;
+  return geoBlock(st,'إنت بعيد عن المحل (حوالي '+(d>=1000?(d/1000).toFixed(1)+' كم':Math.round(d)+' متر')+'). الحضور والانصراف من جوه المحل بس.');
+}
+function geoBlock(st,msg){
+  openModal('<div class="result"><div class="ic err">'+CROSS+'</div><h2>مش في المحل</h2><p class="muted">'+esc(msg)+'</p><div class="actions" style="justify-content:center"><button class="btn pri" id="gb-re">جرّب تاني</button><button class="btn" data-act="close">إلغاء</button></div></div>');
+  $('#gb-re').onclick=()=>{closeModal();doAction(st)};
+  return false;
+}
 async function doAction(st){
   if(!S.loaded.att){toast('استنى ثانية والنظام يحمّل');return}
+  if(S.cfg&&S.cfg.geoLock){toast('بحدد مكانك...');if(!(await geoOk(st)))return}
   const o=openRec(st.id);
   if(o){
     const rem=remainMin(o);
@@ -864,7 +886,8 @@ async function swapCancel(k,aid,bid){
 /* settings / setup */
 function newDraft(c){
   c=c||{};const al=c.alertOn||{};
-  return{branches:(c.branches&&c.branches.length?c.branches:[{id:uid('b'),name:''}]).map(b=>({id:b.id,name:b.name})),
+  return{branches:(c.branches&&c.branches.length?c.branches:[{id:uid('b'),name:''}]).map(b=>({id:b.id,name:b.name,lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})),
+    geoLock:!!c.geoLock,geoRadius:c.geoRadius==null?150:c.geoRadius,
     shifts:(c.shifts&&c.shifts.length?c.shifts:[{id:uid('sh'),name:'صباحي',start:'09:00'},{id:uid('sh'),name:'مسائي',start:'17:00'}]).map(x=>{const f=x.days&&x.days[5]||{};return{id:x.id,name:x.name,start:x.start,fs:f.start||'',fh:f.hours||''}}),
     grace:c.grace==null?10:c.grace,earlyMin:c.earlyMin==null?30:c.earlyMin,absentAfter:c.absentAfter==null?60:c.absentAfter,forgotHours:c.forgotHours==null?12:c.forgotHours,shiftHours:c.shiftHours==null?9:c.shiftHours,earlyTol:c.earlyTol==null?10:c.earlyTol,owners:Array.isArray(c.owners)?c.owners.join('، '):(c.owners||'زياد، سيد، إبراهيم'),
     alertOn:{late:al.late!==false,early:al.early!==false,absent:al.absent!==false,forgot:al.forgot!==false},
@@ -875,8 +898,13 @@ function cfgForm(setup){
   const num=(k,label,hint,max)=>'<label class="f">'+label+'<input class="inp num" type="number" min="0" max="'+max+'" data-k="'+k+'" value="'+esc(d[k])+'">'+(hint?'<small>'+hint+'</small>':'')+'</label>';
   const ck=(k,label)=>'<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-ck="'+k+'"'+(d.alertOn[k]?' checked':'')+' style="width:24px;height:24px"> '+label+'</label>';
   return '<section class="sec"><h3>الفروع</h3>'+d.branches.map((b,i)=>'<div class="line"><label class="f">اسم الفرع<input class="inp" data-list="branches" data-i="'+i+'" data-f="name" value="'+esc(b.name)+'" placeholder="مثلاً: فرع المعادي"></label>'+
-      (d.branches.length>1?'<button class="btn sm bad" data-act="cfg-del" data-l="branches" data-i="'+i+'">شيل</button>':'')+'</div>').join('')+
+      (d.branches.length>1?'<button class="btn sm bad" data-act="cfg-del" data-l="branches" data-i="'+i+'">شيل</button>':'')+
+      '<div class="geo"><span class="pill'+(b.lat!=null?' ok':'')+'">'+(b.lat!=null?'المكان متحدد':'المكان لسه ماتحددش')+'</span><button class="btn sm" data-act="cfg-loc" data-i="'+i+'">حدد مكان الفرع من هنا</button></div></div>').join('')+
     '<div><button class="btn sm" data-act="cfg-add" data-l="branches">+ فرع</button></div></section>'+
+    '<section class="sec"><h3>قفل الحضور على المحل</h3>'+
+      '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-geo="1"'+(d.geoLock?' checked':'')+' style="width:24px;height:24px"> الحضور والانصراف ما يتسجلوش إلا من جوه المحل</label>'+
+      '<small class="muted">اضغط "حدد مكان الفرع من هنا" وإنت واقف في المحل بتليفونك أو التابلت. الموظف بيسمح للموقع مرة واحدة. فرع مالوش مكان متحدد مش بيتقفل.</small>'+
+      num('geoRadius','المسافة المسموحة بالمتر','150 متر مناسبة لمعظم المحلات',2000)+'</section>'+
     '<section class="sec"><h3>الشيفتات</h3>'+d.shifts.map((x,i)=>'<div class="line"><label class="f">الاسم<input class="inp" data-list="shifts" data-i="'+i+'" data-f="name" value="'+esc(x.name)+'"></label>'+
       '<label class="f">بيبدأ الساعة<input class="inp" type="time" data-list="shifts" data-i="'+i+'" data-f="start" value="'+esc(x.start)+'"></label>'+
       '<label class="f">يوم الجمعة بيبدأ<input class="inp" type="time" data-list="shifts" data-i="'+i+'" data-f="fs" value="'+esc(x.fs||'')+'"><small>سيبه فاضي لو زي باقي الأيام</small></label>'+
@@ -902,7 +930,7 @@ function setupHTML(){return '<main class="panel"><h2>إعداد أولي</h2><p 
 function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);return cfgForm(false)+(window.ThrillsX?window.ThrillsX.themeBox()+window.ThrillsX.backupBox():'')}
 async function saveCfg(setup){
   const d=S.draft,err=m=>{const e=$('#c-err');if(e)e.textContent=m};
-  const branches=d.branches.map(b=>({id:b.id,name:b.name.trim()})).filter(b=>b.name);
+  const branches=d.branches.map(b=>({id:b.id,name:b.name.trim(),lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})).filter(b=>b.name);
   if(!branches.length)return err('اكتب اسم فرع واحد على الأقل');
   const shifts=d.shifts.map(x=>{const o={id:x.id,name:x.name.trim(),start:x.start},fs=x.fs||'',fh=Number(x.fh)||0;
     if(fs||fh){const f={};if(fs)f.start=fs;if(fh)f.hours=fh;o.days={5:f}}return o}).filter(x=>x.name);
@@ -921,7 +949,7 @@ async function saveCfg(setup){
   if(!/^[A-Za-z0-9_-]{8,64}$/.test(topic))return err('اسم الـ Topic حروف إنجليزي وأرقام بس (8 أو أكتر)');
   if(!setup){const gone=(S.cfg.branches||[]).filter(b=>!branches.some(x=>x.id===b.id));
     if(gone.some(b=>S.staff.some(s=>s.branch===b.id)))return err('في موظفين على فرع عايز تشيله. انقلهم لفرع تاني الأول.')}
-  const next={branches,shifts,grace,earlyMin,absentAfter,forgotHours,shiftHours,earlyTol,owners,alertOn:Object.assign({},d.alertOn),ntfyTopic:topic,createdAt:setup?Date.now():(S.cfg.createdAt||Date.now())};
+  const next={geoLock:!!d.geoLock,geoRadius:Math.min(2000,Math.max(30,Number(d.geoRadius)||150)),branches,shifts,grace,earlyMin,absentAfter,forgotHours,shiftHours,earlyTol,owners,alertOn:Object.assign({},d.alertOn),ntfyTopic:topic,createdAt:setup?Date.now():(S.cfg.createdAt||Date.now())};
   const btn=$('#c-save');
   if(setup){
     const em=String(d.email||'').trim(),pw=String(d.pw||'');
@@ -995,6 +1023,8 @@ document.addEventListener('click',async e=>{
     case 'staff-edit':staffModal(t.dataset.id);break;
     case 'staff-bulk':bulkModal();break;
     case 'cfg-add':{const l=t.dataset.l;S.draft[l].push(l==='branches'?{id:uid('b'),name:''}:{id:uid('sh'),name:'',start:'09:00'});S.view==='admin'?adminBody():render()}break;
+    case 'cfg-loc':{const i=Number(t.dataset.i);t.disabled=true;
+      getPos().then(p=>{const b=S.draft.branches[i];if(b){b.lat=p.lat;b.lng=p.lng}toast('اتحدد المكان (دقة ±'+Math.round(p.acc)+' م). اضغط حفظ');S.view==='admin'?adminBody():render()}).catch(er=>{t.disabled=false;toast(geoMsg(er))})}break;
     case 'cfg-del':{S.draft[t.dataset.l].splice(Number(t.dataset.i),1);S.view==='admin'?adminBody():render()}break;
     case 'cfg-save':await saveCfg(!S.cfg);break;
   }
@@ -1007,6 +1037,7 @@ document.addEventListener('input',e=>{
   if(t.dataset.k&&S.draft){S.draft[t.dataset.k]=t.value}
 });
 document.addEventListener('change',e=>{
+  if(e.target.dataset&&e.target.dataset.geo&&S.draft){S.draft.geoLock=e.target.checked;return}
   if(e.target.dataset&&e.target.dataset.ck&&S.draft){S.draft.alertOn[e.target.dataset.ck]=e.target.checked;return}
   if(e.target.id==='adate'&&e.target.value){S.adm.date=e.target.value;adminBody()}
 });
