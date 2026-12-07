@@ -518,3 +518,12 @@ input[type=checkbox],input[type=radio]{accent-color:var(--nect);border-radius:8p
 .pill{padding:.2rem .8rem}
 .btn svg{margin-inline-end:2px}
 @media (prefers-reduced-motion:reduce){.dk svg{transition:none}}
+
+/* إصلاح تداخل الخانات داخل الكروت (خانات الوقت والأرقام) */
+.line{align-items:stretch;gap:12px}
+.line label.f{flex:1 1 150px;min-width:0;max-width:100%}
+.line .inp,.line input,.line select{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+input[type=time],input[type=date],input[type=number]{width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-align:center}
+input[type=time]{-webkit-appearance:none;appearance:none;display:block;direction:ltr}
+.line .btn.bad{margin-inline-start:0;align-self:flex-end}
+.line label.f small{line-height:1.4}
