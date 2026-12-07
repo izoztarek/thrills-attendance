@@ -168,8 +168,8 @@ function render(){
   if(S.mgr&&!(S.view==='admin'&&S.isAdmin)){
     if(!S.authReady){setApp(head(false,'دخول المدير').replace(/<div class="clock">.*?<\/div>/,'')+'<div class="sec" style="max-width:420px;margin:12vh auto 0;text-align:center"><small class="muted">جاري التحقق من دخولك...</small></div>');return}
     if(S.isAdmin){enterAdmin(true);return}
-    setApp(head(false,'دخول المدير').replace(/<div class="clock">.*?<\/div>/,'')+'<div class="sec" style="max-width:420px;margin:12vh auto 0;text-align:center"><h2>أهلاً يا مدير</h2><small class="muted">سجّل دخولك عشان تفتح لوحة التحكم.</small><div class="actions" style="justify-content:center"><button class="btn pri lg" data-act="admin-login">دخول</button></div></div>');
-    if(!S.mgrAsked){S.mgrAsked=true;if(!document.querySelector('#modal .sheet'))adminLogin()}
+    if($('#l-em'))return;   // الفورم ظاهر بالفعل: ما نمسحش اللي المدير بيكتبه
+    setApp(head(false,'دخول المدير').replace(/<div class="clock">.*?<\/div>/,'')+'<div class="lgn lgn-page">'+loginForm(true)+'</div>');bindLogin();
     return;
   }
   if(S.view==='admin'&&S.isAdmin){
@@ -463,21 +463,28 @@ function authMsg(e){
   if(c==='auth/invalid-email')return 'الإيميل مكتوب غلط.';
   return 'حصلت مشكلة. جرب تاني.';
 }
-function adminLogin(){
-  if(S.isAdmin){enterAdmin();return}
-  openModal(tidyMark()+'<h2>دخول المدير</h2><form id="lf" style="display:flex;flex-direction:column;gap:12px">'+
-    '<label class="f">الإيميل<input id="l-em" class="inp" type="email" autocomplete="username" inputmode="email" dir="ltr" required></label>'+
-    '<label class="f">الباسورد<input id="l-pw" class="inp" type="password" autocomplete="current-password" dir="ltr" required></label>'+
-    '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input id="l-keep" type="checkbox" checked style="width:24px;height:24px"> فضّلني داخل على الجهاز ده <small>(مناسب لموبايلك إنت بس)</small></label>'+
-    '<div class="err" id="l-err"></div><div class="actions"><button class="btn pri" id="l-go" type="submit">دخول</button><button class="btn" type="button" data-act="close">إلغاء</button>'+
-    '<button class="linkbtn" type="button" id="l-rs">نسيت الباسورد</button></div></form>');
+function loginForm(inline){
+  const eye='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  return tidyMark()+'<h2 class="lgn-h">دخول المدير</h2><p class="lgn-sub">سجّل دخولك عشان تفتح لوحة التحكم.</p>'+
+    '<form id="lf" class="lgn-f" novalidate>'+
+    '<label class="f">الإيميل<input id="l-em" class="inp" type="email" autocomplete="username" inputmode="email" enterkeyhint="next" autocapitalize="none" spellcheck="false" dir="ltr" required></label>'+
+    '<label class="f">الباسورد<span class="pwwrap"><input id="l-pw" class="inp" type="password" autocomplete="current-password" enterkeyhint="go" autocapitalize="none" dir="ltr" required><button class="eye" type="button" id="l-eye" aria-label="إظهار الباسورد" aria-pressed="false">'+eye+'</button></span></label>'+
+    '<label class="keep"><input id="l-keep" type="checkbox" checked><span><b>فضّلني داخل على الجهاز ده</b><small>مناسب لموبايلك إنت بس.</small></span></label>'+
+    '<div class="err" id="l-err" role="alert" aria-live="polite"></div>'+
+    '<button class="btn pri lg lgn-go" id="l-go" type="submit">دخول</button>'+
+    '<div class="lgn-more"><button class="linkbtn" type="button" id="l-rs">نسيت الباسورد</button>'+(inline?'':'<button class="linkbtn" type="button" data-act="close">إلغاء</button>')+'</div></form>';
+}
+function bindLogin(){
   const err=m=>{const e=$('#l-err');if(e)e.textContent=m};
+  $('#l-eye').onclick=()=>{const i=$('#l-pw'),on=i.type==='password';i.type=on?'text':'password';$('#l-eye').setAttribute('aria-pressed',on?'true':'false')};
   $('#l-rs').onclick=async()=>{
-    const em=$('#l-em').value.trim();if(!em){err('اكتب الإيميل الأول');return}
+    const em=$('#l-em').value.trim();if(!em){err('اكتب الإيميل الأول');$('#l-em').focus();return}
     try{await S.auth.sendPasswordResetEmail(em);err('');toast('لو الإيميل ده هو المدير هيوصله لينك تغيير الباسورد')}catch(e){err(authMsg(e))}
   };
   $('#lf').onsubmit=async ev=>{
     ev.preventDefault();const em=$('#l-em').value.trim(),pw=$('#l-pw').value,keep=$('#l-keep').checked;
+    if(!em){err('اكتب الإيميل');$('#l-em').focus();return}
+    if(!pw){err('اكتب الباسورد');$('#l-pw').focus();return}
     $('#l-go').disabled=true;err('');
     try{
       await S.auth.setPersistence(keep?firebase.auth.Auth.Persistence.LOCAL:firebase.auth.Auth.Persistence.SESSION);
@@ -486,8 +493,13 @@ function adminLogin(){
       if(!d.exists){await S.auth.signOut();err('الحساب ده مش حساب المدير');$('#l-go').disabled=false;return}
       S.isAdmin=true;S.adm.keep=keep;try{keep?localStorage.setItem('thrills.keep','1'):localStorage.removeItem('thrills.keep')}catch(e){}
       subAlerts();closeModal();enterAdmin();
-    }catch(e){err(authMsg(e));$('#l-go').disabled=false}
+    }catch(e){err(authMsg(e));$('#l-go').disabled=false;const p=$('#l-pw');if(p){p.select&&p.select()}}
   };
+}
+function adminLogin(){
+  if(S.isAdmin){enterAdmin();return}
+  openModal('<div class="lgn">'+loginForm(false)+'</div>');bindLogin();
+  setTimeout(()=>{const e=$('#l-em');if(e)e.focus()},60);
 }
 function resetPw(){
   const em=S.fbUser&&S.fbUser.email;if(!em)return;

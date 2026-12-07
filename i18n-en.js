@@ -1337,5 +1337,9 @@ window.TIDY_EN={
 "لحد كده مش بيتحسب تأخير.": "Up to this, no lateness is counted.",
 "بين السماح وهنا بيتسجّل تأخير من غير خصم. سيبه 0 لو الخصم يبدأ بعد السماح على طول.": "Between the grace and this, lateness is logged without deduction. Leave 0 if the deduction starts right after the grace.",
 "حد الخصم لازم يكون أقل من حد اليوم الكامل": "The deduction limit must be below the full-day limit",
-"تأخير من غير خصم": "Late, no deduction"
+"تأخير من غير خصم": "Late, no deduction",
+"مناسب لموبايلك إنت بس.": "Only for your own phone.",
+"اكتب الإيميل": "Enter your email",
+"اكتب الباسورد": "Enter your password",
+"إظهار الباسورد": "Show password"
 };
