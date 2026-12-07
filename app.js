@@ -112,6 +112,14 @@ function dk(k,ic,label){return '<button class="dk" '+DKA[k]+'><svg viewBox="0 0 
 
 const SI={att:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',ord:'<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/>',cost:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13"/>',inv:'<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v9"/>',home:'<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',pay:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',acct:'<path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>',cfg:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8v0a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',swap:'<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',rec:'<path d="M9 5h10v16H5V5h2M9 3h6v4H9zM9 12h6M9 16h4"/>',out:'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>'};
 const svgI=(k,n)=>'<svg viewBox="0 0 24 24" width="'+(n||20)+'" height="'+(n||20)+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+SI[k]+'</svg>';
+const MORE=['ledger','alerts','expiry','moves','calc','payset','pnl','mirror'];
+function subTabs(sec){
+  const day=sec[2].filter(t=>MORE.indexOf(t)<0),more=sec[2].filter(t=>MORE.indexOf(t)>=0);
+  const open=S.moreOpen===sec[0]||more.indexOf(S.tab)>=0;
+  const chip=t=>'<button class="chip" data-act="tab" data-t="'+t+'" aria-pressed="'+(S.tab===t)+'">'+TABN[t]+'</button>';
+  if(!more.length)return '<div class="chips subtabs" role="tablist">'+sec[2].map(chip).join('')+'</div>';
+  return '<div class="chips subtabs" role="tablist">'+day.map(chip).join('')+'<button class="chip" data-act="more" data-s="'+sec[0]+'" aria-expanded="'+open+'">المزيد '+(open?'▴':'▾')+'</button></div>'+(open?'<div class="chips subtabs more">'+more.map(chip).join('')+'</div>':'');
+}
 function adminShell(sec){
   const nav=SECT.map(x=>'<button class="nv" role="tab" data-act="tab" data-t="'+x[2][0]+'" aria-selected="'+(x===sec)+'">'+svgI(x[0])+'<span>'+x[1]+'</span></button>').join('');
   return '<div class="shell"><aside class="side"><div class="side-brand"><span class="logo">'+TIDY+'</span><small>لوحة المدير</small></div>'+
@@ -119,7 +127,7 @@ function adminShell(sec){
     '<button class="nv out" data-act="logout">'+svgI('out')+'<span>خروج</span></button></aside>'+
     '<div class="content"><header class="ph"><div>'+((TABN[S.tab]||sec[1])!==sec[1]?'<small class="muted">'+sec[1]+'</small>':'')+'<h1>'+esc(TABN[S.tab]||sec[1])+'</h1></div>'+
     '<button class="btn sm ph-out" data-act="logout">'+svgI('out',16)+'<span>خروج</span></button></header>'+
-    (sec[2].length>1?'<div class="chips subtabs" role="tablist">'+sec[2].map(t=>'<button class="chip" data-act="tab" data-t="'+t+'" aria-pressed="'+(S.tab===t)+'">'+TABN[t]+'</button>').join('')+'</div>':'')+
+    (sec[2].length>1?subTabs(sec):'')+
     '<main class="panel" id="abody"></main></div></div>';
 }
 
@@ -908,21 +916,25 @@ function cfgForm(setup){
     '<section class="sec"><h3>قفل الحضور على المحل</h3>'+
       '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-geo="1"'+(d.geoLock?' checked':'')+' style="width:24px;height:24px"> الحضور والانصراف ما يتسجلوش إلا من جوه المحل</label>'+
       '<small class="muted">اضغط "حدد مكان الفرع من هنا" وإنت واقف في المحل بتليفونك أو التابلت. الموظف بيسمح للموقع مرة واحدة. لو القفل شغال وفرع مالوش مكان متحدد، الحضور بيتقفل فيه لحد ما تحدده.</small>'+
-      num('geoRadius','المسافة المسموحة بالمتر','150 متر مناسبة لمعظم المحلات',2000)+'</section>'+
+      '</section>'+
     '<section class="sec"><h3>الشيفتات</h3>'+d.shifts.map((x,i)=>'<div class="line"><label class="f">الاسم<input class="inp" data-list="shifts" data-i="'+i+'" data-f="name" value="'+esc(x.name)+'"></label>'+
       '<label class="f">بيبدأ الساعة<input class="inp" type="time" data-list="shifts" data-i="'+i+'" data-f="start" value="'+esc(x.start)+'"></label>'+
-      '<label class="f">يوم الجمعة بيبدأ<input class="inp" type="time" data-list="shifts" data-i="'+i+'" data-f="fs" value="'+esc(x.fs||'')+'"><small>سيبه فاضي لو زي باقي الأيام</small></label>'+
-      '<label class="f">مدته يوم الجمعة (ساعات)<input class="inp num" type="number" min="1" max="16" step="0.5" data-list="shifts" data-i="'+i+'" data-f="fh" value="'+esc(x.fh||'')+'"></label>'+
       (d.shifts.length>1?'<button class="btn sm bad" data-act="cfg-del" data-l="shifts" data-i="'+i+'">شيل</button>':'')+'</div>').join('')+
     '<div><button class="btn sm" data-act="cfg-add" data-l="shifts">+ شيفت</button></div></section>'+
+    '<section class="sec"><h3>التنبيهات</h3><div class="list" style="gap:6px">'+ck('late','نبّهني لما حد يتأخر')+ck('early','نبّهني لما حد يحضر بدري')+ck('absent','نبّهني لما حد يغيب')+ck('forgot','نبّهني لما حد ينسى الانصراف')+'</div></section>'+
+    '<details class="adv" data-adv="1"'+(S.advOpen?' open':'')+'><summary>إعدادات متقدمة <small class="muted">(القيم الافتراضية مناسبة لمعظم المحلات)</small></summary>'+
+    '<section class="sec"><h3>قفل الموقع</h3>'+num('geoRadius','المسافة المسموحة بالمتر','150 متر مناسبة لمعظم المحلات',2000)+'</section>'+
     '<section class="sec"><h3>التأخير والتنبيهات</h3>'+num('grace','فترة السماح بالدقايق','الموظف مش بيتحسب متأخر لو حضر في الفترة دي بعد بداية الشيفت.',120)+
     '<div class="row2">'+num('earlyMin','يتحسب "حضر بدري" لو حضر قبل الشيفت بـ (دقيقة)','',240)+num('absentAfter','تنبيه الغياب بعد بداية الشيفت بـ (دقيقة)','',480)+'</div>'+
-    num('forgotHours','تنبيه "نسي الانصراف" بعد (ساعة) من الحضور','',16)+
-    '<div class="list" style="gap:6px;margin-top:4px">'+ck('late','نبّهني لما حد يتأخر')+ck('early','نبّهني لما حد يحضر بدري')+ck('absent','نبّهني لما حد يغيب')+ck('forgot','نبّهني لما حد ينسى الانصراف')+'</div>'+
-    '</section><section class="sec"><h3>الورديات والانصراف المبكر</h3><div class="row2">'+num('shiftHours','عدد ساعات الوردية','بتتحسب منها نهاية الشيفت والإضافي.',16)+num('earlyTol','سماح الانصراف المبكر (دقيقة)','لو باقي على نهاية الشيفت أكتر من كده، التابلت يسأل الموظف.',60)+'</div>'+
+    num('forgotHours','تنبيه "نسي الانصراف" بعد (ساعة) من الحضور','',16)+'</section>'+
+    '<section class="sec"><h3>الورديات والانصراف المبكر</h3><div class="row2">'+num('shiftHours','عدد ساعات الوردية','بتتحسب منها نهاية الشيفت والإضافي.',16)+num('earlyTol','سماح الانصراف المبكر (دقيقة)','لو باقي على نهاية الشيفت أكتر من كده، التابلت يسأل الموظف.',60)+'</div>'+
     '<label class="f">الملّاك (اللي بيتبلّغوا بالانصراف المبكر)<input class="inp" data-k="owners" value="'+esc(d.owners)+'" autocomplete="off"><small>افصل بين الأسماء بفاصلة.</small></label></section>'+
+    '<section class="sec"><h3>شيفت يوم الجمعة</h3><small class="muted">سيب الخانات فاضية لو الجمعة زي باقي الأيام.</small>'+d.shifts.map((x,i)=>'<div class="line"><b>'+esc(x.name||'شيفت')+'</b>'+
+      '<label class="f">بيبدأ<input class="inp" type="time" data-list="shifts" data-i="'+i+'" data-f="fs" value="'+esc(x.fs||'')+'"></label>'+
+      '<label class="f">مدته (ساعات)<input class="inp num" type="number" min="1" max="16" step="0.5" data-list="shifts" data-i="'+i+'" data-f="fh" value="'+esc(x.fh||'')+'"></label></div>').join('')+'</section>'+
     '<section class="sec"><h3>قناة التنبيهات</h3>'+
     '<label class="f">اسم قناة التنبيهات (Topic)<input class="inp" dir="ltr" data-k="ntfyTopic" value="'+esc(d.ntfyTopic)+'" autocomplete="off"><small>اتولّد عشوائي. بتشترك فيه من تطبيق ntfy على موبايلك. متشاركوش مع حد.</small></label></section>'+
+    '</details>'+
     (setup?'<section class="sec"><h3>حساب المدير</h3><small>الإيميل والباسورد دول هتدخل بيهم لوحة المدير. اكتبهم وخليهم معاك.</small>'+
       '<label class="f">الإيميل<input class="inp" type="email" dir="ltr" autocomplete="username" data-k="email" value="'+esc(d.email)+'"></label>'+
       '<label class="f">الباسورد (8 حروف أو أكتر)<input class="inp" type="password" dir="ltr" autocomplete="new-password" data-k="pw" value="'+esc(d.pw)+'"></label>'+
@@ -1006,6 +1018,7 @@ document.addEventListener('click',async e=>{
     case 'copy-topic':copyTopic();break;
     case 'reset-pw':resetPw();break;
     case 'logout':logout();break;
+    case 'more':S.moreOpen=S.moreOpen===t.dataset.s?null:t.dataset.s;render();break;
     case 'tab':S.tab=t.dataset.t;try{if(S.adm.keep)localStorage.setItem('thrills.admTab',S.tab)}catch(x){}if(S.tab==='settings')S.draft=newDraft(S.cfg);if(S.tab==='oset'&&window.ThrillsOrders)window.ThrillsOrders.resetDraft();render();break;
     case 'a-chip':S.adm.branch=t.dataset.b;adminBody();break;
     case 'd-prev':S.adm.date=addDays(S.adm.date,-1);adminBody();break;
@@ -1033,6 +1046,7 @@ document.addEventListener('click',async e=>{
     case 'cfg-save':await saveCfg(!S.cfg);break;
   }
 });
+document.addEventListener('toggle',e=>{if(e.target&&e.target.dataset&&e.target.dataset.adv)S.advOpen=e.target.open},true);
 document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='q'){S.search=t.value;fillGrid();return}

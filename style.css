@@ -585,3 +585,5 @@ input[type=date]::-webkit-date-and-time-value{text-align:center;min-width:0}
 .logo svg.tidy{height:34px;width:auto;display:block;color:var(--ink)}
 .side-brand .logo svg.tidy{height:30px}
 .brand .logo,.side-brand .logo{direction:rtl}
+
+.adv{display:flex;flex-direction:column;gap:14px}.adv>summary{cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px;padding:0 16px;border:1.5px dashed var(--line);border-radius:16px;font-weight:700;list-style:none}.adv>summary::-webkit-details-marker{display:none}.adv>summary::before{content:'▸';transition:transform .2s}.adv[open]>summary::before{transform:rotate(90deg)}.adv[open]>summary{margin-bottom:2px}
