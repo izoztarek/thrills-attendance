@@ -179,7 +179,7 @@ function render(){
   fillGrid();tick();
 }
 const SECT=[['home','الرئيسية',['home','mirror']],['att','الحضور',['today','report','staff','ledger','alerts']],['ord','الطلبات',['orders','oset']],['inv','المخزون والتكلفة',['stock','expiry','moves','ings','recs','calc']],['pay','المالية',['payroll','payset','closes','exps','pnl']],['cfg','الإعدادات',['settings']]];
-const TABN={home:'الرئيسية',mirror:'شاشة الكشك',moves:'الحركات',today:'اليوم',report:'التقارير',staff:'الموظفين',alerts:'التنبيهات',ledger:'السجل',orders:'الطلبات',oset:'الأطعمة',ings:'الخامات',recs:'الوصفات',calc:'حاسبة كوست',stock:'المخزون',expiry:'الصلاحية',payroll:'كشف الشهر',payset:'المرتبات والقواعد',closes:'التقفيلات',exps:'المصروفات',pnl:'ملخص الشهر',settings:'الإعدادات'};
+const TABN={home:'الرئيسية',mirror:'شاشة الكشك',moves:'الحركات',today:'اليوم',report:'التقارير',staff:'الموظفين',alerts:'التنبيهات',ledger:'السجل',orders:'الطلبات',oset:'الأقسام',ings:'الخامات',recs:'الوصفات',calc:'حاسبة كوست',stock:'المخزون',expiry:'الصلاحية',payroll:'كشف الشهر',payset:'المرتبات والقواعد',closes:'التقفيلات',exps:'المصروفات',pnl:'ملخص الشهر',settings:'الإعدادات'};
 function head(admin,sub){
   return '<header class="top"><div class="brand"><span class="logo">Thrills</span><span class="sub">'+(sub||(admin?'لوحة المدير':'الحضور والانصراف'))+'</span></div>'+
     (admin?'<button class="btn" data-act="logout">خروج</button>':'<div class="clock"><b id="clk"></b><span id="dt"></span></div>')+'</header>';
