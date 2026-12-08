@@ -69,12 +69,12 @@ service cloud.firestore {
       // المحل شغال؟ (تجربة أو مدفوع، مع 3 أيام سماح بعد نهاية الفترة). بيتقفل الكتابة بعدها.
       function open() {
         return get(/databases/$(database)/documents/tenants/$(tid)).data.status == 'active'
-          ? (!(get(/databases/$(database)/documents/tenants/$(tid)).data.nextBilling is number)
+          ? (!(get(/databases/$(database)/documents/tenants/$(tid)).data.get('nextBilling', null) is number)
              || request.time.toMillis() < get(/databases/$(database)/documents/tenants/$(tid)).data.nextBilling + 259200000)
           : (get(/databases/$(database)/documents/tenants/$(tid)).data.status == 'trial'
-             && (get(/databases/$(database)/documents/tenants/$(tid)).data.trialEnds is number
+             && (get(/databases/$(database)/documents/tenants/$(tid)).data.get('trialEnds', null) is number
                  ? request.time.toMillis() < get(/databases/$(database)/documents/tenants/$(tid)).data.trialEnds + 259200000
-                 : (get(/databases/$(database)/documents/tenants/$(tid)).data.trialStart is timestamp
+                 : (get(/databases/$(database)/documents/tenants/$(tid)).data.get('trialStart', null) is timestamp
                     && request.time < get(/databases/$(database)/documents/tenants/$(tid)).data.trialStart + duration.value(17, 'd'))));
       }
       function isAdmin() { return isMember(tid) && open(); }

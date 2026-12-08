@@ -189,8 +189,8 @@ function render(){
   if(!S.db){setApp(head()+'<div class="empty">'+esc(S.cfgErr||'جاري التحميل...')+'</div>');return}
   if(!S.loaded.cfg){setApp(head()+'<div class="grid"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>');return}
   if(!S.cfg&&S.cfgErr){setApp(head()+'<div class="empty">'+esc(S.cfgErr)+'</div>');return}
-  if(!S.cfg&&S.isAdmin&&S.fbUser&&window.TIDY&&window.TIDY.tenant&&!S.booting){
-    S.booting=true;S.draft=newDraft({shopName:window.TIDY.tenant.name});
+  if(!S.cfg&&S.isAdmin&&S.fbUser&&window.TIDY&&window.TIDY.tenant&&!S.booting&&!S.bootTried){
+    S.booting=true;S.bootTried=true;S.draft=newDraft({shopName:window.TIDY.tenant.name});
     saveCfg(true).then(()=>{S.tab='home'}).finally(()=>{S.booting=false});
     setApp(head()+'<div class="grid"><div class="skeleton"></div><div class="skeleton"></div></div>');return;
   }
