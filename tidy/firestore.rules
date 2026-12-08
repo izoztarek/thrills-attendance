@@ -1,0 +1,66 @@
+rules_version = '2';
+// قواعد منصة Tidy (مشروع tidy-platform).
+// المرحلة 1: إدارة الشركة (العملاء + الطلبات). بيانات وحدات العميل (حضور/مرتبات/...) بتتضاف في المرحلة 3 تحت tenants/{tid}.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isPlatform() {
+      return signedIn() && exists(/databases/$(database)/documents/platformAdmins/$(request.auth.uid));
+    }
+    function isMember(tid) {
+      return signedIn() && exists(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid));
+    }
+
+    // مالك المنصة: بيتضاف يدويًا من Firebase Console، ومفيش كتابة من أي تطبيق
+    match /platformAdmins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // العميل (المحل): مالك المنصة يقرا ويكتب كله، وأعضاء المحل يقروا بياناته الأساسية بس (الحالة والباقة)
+    match /tenants/{tid} {
+      allow read: if isPlatform() || isMember(tid);
+      allow write: if isPlatform();
+
+      match /members/{uid} {
+        allow read: if isPlatform() || (signedIn() && request.auth.uid == uid);
+        allow write: if isPlatform();
+      }
+      // سجل الدفعات اليدوية: لمالك المنصة بس
+      match /payments/{id} {
+        allow read, write: if isPlatform();
+      }
+    }
+
+    // أي مستخدم يعرف هو تابع لأنهي محل
+    match /userTenants/{uid} {
+      allow read: if isPlatform() || (signedIn() && request.auth.uid == uid);
+      allow write: if isPlatform();
+    }
+
+    // طلبات موقع Tidy: أي زائر يضيف طلب بشكل محدد بس، ومالك المنصة يقرا ويعدّل ويمسح
+    match /leads/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['kind','shop','type','branches','staff','name','phone','email','plan','pay','message','status','createdAt'])
+        && request.resource.data.kind in ['trial','message']
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80
+        && request.resource.data.phone is string && request.resource.data.phone.size() >= 10 && request.resource.data.phone.size() <= 14
+        && (!('shop' in request.resource.data) || (request.resource.data.shop is string && request.resource.data.shop.size() <= 80))
+        && (!('type' in request.resource.data) || (request.resource.data.type is string && request.resource.data.type.size() <= 40))
+        && (!('branches' in request.resource.data) || (request.resource.data.branches is number && request.resource.data.branches >= 0 && request.resource.data.branches <= 500))
+        && (!('staff' in request.resource.data) || (request.resource.data.staff is number && request.resource.data.staff >= 0 && request.resource.data.staff <= 5000))
+        && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 120))
+        && (!('plan' in request.resource.data) || request.resource.data.plan in ['Starter','Pro','Business'])
+        && (!('pay' in request.resource.data) || (request.resource.data.pay is string && request.resource.data.pay.size() <= 40))
+        && (!('message' in request.resource.data) || (request.resource.data.message is string && request.resource.data.message.size() <= 500));
+      allow read, update, delete: if isPlatform();
+    }
+
+    // أي حاجة تانية: ممنوعة
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
