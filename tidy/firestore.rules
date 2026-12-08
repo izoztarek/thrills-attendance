@@ -264,7 +264,7 @@ service cloud.firestore {
         allow read: if isAdmin();
         allow create: if isAdmin() || open() && (
           request.resource.data.keys().hasOnly(['type','ingId','name','qty','batchId','reason','date','exp','byId','byName','ts'])
-          && request.resource.data.type in ['recv','waste','undo']
+          && request.resource.data.type in ['recv','waste','undo','used']
           && request.resource.data.qty is number && request.resource.data.qty > 0
           && request.resource.data.ingId is string && request.resource.data.name is string && request.resource.data.name.size() < 80
           && request.resource.data.byId is string && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.byId))

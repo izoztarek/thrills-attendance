@@ -21,7 +21,7 @@ function items(){
   /* 3) المخزون والصلاحية */
   const st=window.ThrillsStock&&window.ThrillsStock.ensure()?window.ThrillsStock.attention():null;
   if(st&&st.expired)out.push({lvl:'bad',title:st.expired+' دفعة خامات انتهت صلاحيتها',note:'لازم تتشال وتتسجّل هدر',acts:'<button class="btn sm" data-act="tab" data-t="expiry">افتح الصلاحية</button>'});
-  if(st&&st.soon)out.push({lvl:'warn',title:st.soon+' دفعة قربت تنتهي',note:'استخدمها الأول',acts:'<button class="btn sm" data-act="tab" data-t="expiry">افتح الصلاحية</button>'});
+  if(st&&st.soon)out.push({lvl:'warn',title:st.soon+' دفعة قربت تنتهي',note:esc(window.ThrillsStock.exList().filter(x=>x.d>=0).slice(0,4).map(x=>x.b.name).join('، '))||'استخدمها الأول',acts:'<button class="btn sm" data-act="tab" data-t="expiry">افتح الصلاحية</button>'});
   if(st&&st.low)out.push({lvl:'warn',title:st.low+' خامة تحت الحد الأدنى',note:'محتاجة طلبية',acts:'<button class="btn sm" data-act="tab" data-t="stock">افتح المخزون</button>'});
   /* 0) محل لسه ما اتجهّزش */
   if(window.ThrillsSetup&&window.ThrillsSetup.needed())out.unshift({lvl:'warn',title:'جهّز المحل في دقايق',note:'اسم المحل والفروع والشيفتات والموظفين',acts:'<button class="btn sm pri" data-wz="open">ابدأ الإعداد</button>'});

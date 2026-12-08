@@ -939,3 +939,10 @@ input[type=checkbox]{accent-color:var(--ink)}
 .tab[aria-selected="true"]{background:var(--peach);color:#1B1416;box-shadow:none;border:2px solid var(--bd)}
 .subtabs .chip{border-color:var(--bd);background:var(--surface)}
 .subtabs .chip[aria-pressed="true"],.chip[aria-pressed="true"]{background:var(--peach);color:#1B1416;border-color:var(--bd)}
+
+/* Tidy: بانر الصلاحية على شاشة التابلت */
+.exban{display:flex;align-items:center;gap:12px;width:100%;text-align:start;padding:12px 16px;border-radius:18px;border:1px solid var(--warn);background:var(--warn-bg);color:inherit;font:inherit;cursor:pointer;min-height:56px;margin-bottom:10px}
+.exban.bad{border-color:var(--bad,#c0392b);background:var(--bad-bg,#fdecea)}
+.exban>span:nth-child(2){display:flex;flex-direction:column;min-width:0;flex:1}
+.exban small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exban .exic{font-size:1.4rem}.exban .exgo{font-weight:700;font-size:.9rem;white-space:nowrap}

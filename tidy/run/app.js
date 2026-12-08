@@ -220,9 +220,9 @@ function render(){
   const chips=brs.length>1?'<div class="chips" role="group" aria-label="الفرع">'+
     ['all'].concat(brs.map(b=>b.id)).map(id=>'<button class="chip" data-act="chip" data-b="'+esc(id)+'" aria-pressed="'+(S.branch===id)+'">'+(id==='all'?'كل الفروع':esc(brName(id)))+'</button>').join('')+'</div>':'<span></span>';
   setApp(head()+'<div class="bar">'+chips+'<label class="search"><input id="q" class="inp" type="search" placeholder="دوّر على اسمك" autocomplete="off" value="'+esc(S.search)+'"></label></div>'+
-    (window.ThrillsX?window.ThrillsX.bestBanner():'')+'<div class="grid" id="grid"></div><div class="dock"><span id="presence" class="muted"></span><nav class="dock-row" aria-label="اختصارات">'+
+    (window.ThrillsStock?window.ThrillsStock.banner():'')+(window.ThrillsX?window.ThrillsX.bestBanner():'')+'<div class="grid" id="grid"></div><div class="dock"><span id="presence" class="muted"></span><nav class="dock-row" aria-label="اختصارات">'+
       '<button class="svcbtn" data-act="svc"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg><span><b>الخدمات</b><small>بدّل شيفت · سجلي · طلب إجازة · والمزيد</small></span></button></nav></div>');
-  fillGrid();tick();
+  fillGrid();tick();if(window.ThrillsStock&&window.ThrillsStock.hasItems())window.ThrillsStock.watch();
 }
 const SECT0=[['home','الرئيسية',['home','mirror']],['att','الحضور',['today','report','staff','ledger','alerts']],['ord','الطلبات',['orders','oset']],['inv','المخزون والتكلفة',['stock','count','po','expiry','moves','ings','recs','calc']],['pay','المالية',['payroll','exps','pnl','acc','payset']],['cfg','الإعدادات',['settings']]];
 const SECT_=()=>SECT0;

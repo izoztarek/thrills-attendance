@@ -75,7 +75,7 @@ function sub(){
 }
 function clear(){
   K.unsubs.forEach(f=>{try{f()}catch(e){}});K.unsubs=[];K.subUid=null;K.ings=[];K.batches=[];K.moves=null;K.cfg={min:{},alert:{},pack:{},sup:{}};K.ok={i:false,b:false};K.syncSig='';
-  kClose();
+  kClose(true);
 }
 /* بيحدّث قايمة الخامات اللي بتظهر للتابلت (اسم + نوع بس) لو اتغيّرت */
 function syncItems(){
@@ -146,11 +146,11 @@ function tabExpiry(){
       '<div class="st"><span class="pill '+cls+'">'+(d<0?'منتهية من '+nf(-d,0)+' يوم':d===0?'تنتهي النهارده':'بعد '+nf(d,0)+' يوم')+'</span><small>'+esc(b.exp)+'</small>'+
       (d<0?'<button class="btn sm bad" data-sk="discard" data-id="'+esc(b.id)+'">اعتبرها هدر</button>':'')+'</div></article>'}).join('')+'</div></section>':'';
   const exp=bs.filter(x=>x.d<0),soon=bs.filter(x=>x.d>=0&&x.d<=alertDays(x.b.ingId)),later=bs.filter(x=>x.d>alertDays(x.b.ingId)).slice(0,30);
-  return '<div id="stk-top">'+top()+'</div>'+
+  return '<div id="stk-top">'+top()+'</div>'+exPanel()+
     (bs.length?grp('منتهية',exp,'bad')+grp('قربت تنتهي',soon,'warn')+grp('لسه كويسة',later,''):'<div class="empty">مفيش دفعات بتاريخ صلاحية لسه. أول ما الباريستا يسجّل استلام بتاريخ انتهاء هتظهر هنا.</div>')+
     '<small class="muted">الحد الأدنى وأيام التنبيه بتتظبط من تفاصيل كل خامة في تبويب "المخزون".</small>';
 }
-const MT={recv:['استلام','ok'],waste:['هدر','bad'],adjust:['تصحيح','warn'],undo:['تراجع','']};
+const MT={recv:['استلام','ok'],waste:['هدر','bad'],adjust:['تصحيح','warn'],undo:['تراجع',''],used:['استُخدمت قبل الانتهاء','ok']};
 function loadMoves(){
   const t=T();if(K.moves!==null)return;K.moves=[];
   t.S.db.collection('inv_moves').orderBy('ts','desc').limit(80).get().then(q=>{K.moves=t.mapDocs(q);if(t.S.view==='admin'&&t.S.tab==='moves')t.$('#abody').innerHTML=tabMoves()}).catch(()=>{K.moves=[];t.toast('مقدرتش أحمّل الحركات')});
@@ -490,22 +490,23 @@ async function cfgSave(id){
 function kSub(){
   const t=T(),S=t.S;if(K.kUnsub||!S.db||K.subUid)return;
   K.kb=K.kb||[];
-  K.kUnsub=S.db.collection('inv_batches').where('open','==',true).onSnapshot(q=>{K.kb=t.mapDocs(q);if(document.getElementById('kv')&&!KS.item)kDraw()},()=>{});
+  K.kUnsub=S.db.collection('inv_batches').where('open','==',true).onSnapshot(q=>{K.kb=t.mapDocs(q);exRefresh();if(document.getElementById('kv')&&!KS.item)kDraw()},()=>{});
 }
-function kClose(){if(K.kUnsub){try{K.kUnsub()}catch(e){}K.kUnsub=null}K.kb=null;KS.staffId=null;KS.item=null;KS.log=[]}
+function kClose(full){if(full&&K.kUnsub){try{K.kUnsub()}catch(e){}K.kUnsub=null;K.kb=null}KS.staffId=null;KS.item=null;KS.log=[]}
 function kOpen(staffId,mode){
   const t=T(),st=t.S.staff.find(x=>x.id===staffId);if(!st)return;
-  Object.assign(KS,{staffId,name:st.name,mode:mode==='waste'?'waste':'recv',q:'',item:null,unit:null,exp:'none',log:[]});
+  Object.assign(KS,{staffId,name:st.name,mode:mode==='waste'?'waste':mode==='use'?'use':'recv',q:'',item:null,unit:null,exp:'none',log:[]});
   kSub();
   t.openModal('<div id="kv"></div>','wide');kDraw();
 }
 function kModeBar(){
-  return '<div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible"><button class="chip" data-sk="k-mode" data-m="recv" aria-pressed="'+(KS.mode==='recv')+'">استلام</button><button class="chip" data-sk="k-mode" data-m="waste" aria-pressed="'+(KS.mode==='waste')+'">هدر</button></div>';
+  return '<div class="chips" style="margin:0;flex-wrap:wrap;overflow:visible"><button class="chip" data-sk="k-mode" data-m="recv" aria-pressed="'+(KS.mode==='recv')+'">استلام</button><button class="chip" data-sk="k-mode" data-m="waste" aria-pressed="'+(KS.mode==='waste')+'">هدر</button><button class="chip" data-sk="k-mode" data-m="use" aria-pressed="'+(KS.mode==='use')+'">استخدم النهاردة'+(exList().length?' ('+exList().length+')':'')+'</button></div>';
 }
 function kDraw(){
   const el=document.getElementById('kv');if(!el)return;
   const {esc}=T();
   if(!items().length){el.innerHTML='<h2>استلام خامات</h2><div class="empty">المدير لسه ماجهّزش قايمة الخامات. اطلب منه يفتح قسم "المخزون" مرة.</div><div class="actions"><button class="btn" data-act="close">إغلاق</button></div>';return}
+  if(KS.mode==='use')return kUseView(el);
   if(KS.item)return kItemView(el);
   const q=T().norm(KS.q);
   let rows=items().filter(g=>!q||T().norm(g.name).includes(q));
@@ -612,6 +613,8 @@ document.addEventListener('click',async e=>{
     case 'po-rm':if(PO.d&&PO.d.id){const {S:SS,wr,toast,closeModal}=T();if(await wr(()=>SS.db.doc('purchase_orders/'+PO.d.id).delete())){PO.list=null;closeModal();toast('اتمسح');redrawTab('po')}}break;
     /* التابلت */
     case 'k-open':whoOpenK();break;
+    case 'k-use':await exUse(el.dataset.id,el.dataset.t);break;
+    case 'k-exopen':K.preMode='use';whoOpenK();break;
     case 'k-mode':KS.mode=el.dataset.m;KS.item=null;KS.q='';kDraw();break;
     case 'k-item':KS.item=el.dataset.id;KS.unit=null;KS.exp='none';KS.rs=null;kDraw();break;
     case 'k-unit':KS.unit=el.dataset.u;pressOnly('#k-units',el);break;
@@ -635,7 +638,7 @@ document.addEventListener('change',e=>{
   if(g&&u)u.innerHTML=unitOpts(g.kind);haveHint();
 });
 /* بعد الـ modal ما يتقفل نوقف اشتراك التابلت */
-new MutationObserver(()=>{const m=document.getElementById('modal');if(m&&m.hidden&&K.kUnsub)kClose()}).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['hidden']});
+new MutationObserver(()=>{const m=document.getElementById('modal');if(m&&m.hidden&&KS.staffId)kClose()}).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['hidden']});
 
 /* الخامات اللي تحت الحد الأدنى (للموظف عند الانصراف). null = مفيش حدود أدنى متظبطة */
 async function lowItems(){
@@ -644,6 +647,64 @@ async function lowItems(){
   const bs=t.mapDocs(q).filter(b=>b.open!==false&&n(b.qtyLeft)>0);
   return its.map(g=>({name:g.name,have:bs.filter(b=>b.ingId===g.id).reduce((a,b)=>a+n(b.qtyLeft),0),mn:g.mn,kind:g.kind||'p'})).filter(x=>x.have<x.mn).map(x=>({name:x.name,txt:x.have<=0?'خلصت':'فاضل '+fmtQty(x.have,x.kind)}));
 }
+
+/* ================= الصلاحية: استخدم النهاردة + عدّاد التوفير ================= */
+/* الدفعات اللي قربت تنتهي أو انتهت، الأقرب أول. للتابلت بنستخدم أيام التنبيه الافتراضية */
+function exList(){
+  return openB().filter(b=>b.exp).map(b=>({b,d:daysTo(b.exp)})).filter(x=>x.d<=alertDays(x.b.ingId)).sort((a,c)=>a.d-c.d);
+}
+const exWhen=d=>d<0?'منتهية من '+nf(-d,0)+' يوم':d===0?'تنتهي النهارده':d===1?'تنتهي بكره':'بعد '+nf(d,0)+' يوم';
+function exBanner(){
+  if(window.TIDY&&!window.TIDY.modOk('inv'))return '';
+  return '<div id="exban">'+exBannerIn()+'</div>';
+}
+function exBannerIn(){
+  const L=exList();if(!L.length)return '';
+  const bad=L.some(x=>x.d<0),{esc}=T();
+  const names=L.slice(0,3).map(x=>esc(x.b.name||'?')).join('، ')+(L.length>3?' و'+(L.length-3)+' كمان':'');
+  return '<button class="exban '+(bad?'bad':'warn')+'" data-sk="k-exopen"><span class="exic" aria-hidden="true">⚠</span><span><b>'+(bad?'في خامات انتهت صلاحيتها':'استخدم النهاردة قبل ما تنتهي')+'</b><small>'+names+'</small></span><span class="exgo">افتح القايمة</span></button>';
+}
+function exRefresh(){const el=document.getElementById('exban');if(el)el.innerHTML=exBannerIn()}
+function kUseView(el){
+  const {esc}=T();const L=exList();
+  el.innerHTML='<h2>استخدم النهاردة</h2><small class="muted">'+esc(KS.name)+' · الأقرب انتهاء الأول</small>'+kModeBar()+
+   (L.length?'<div class="list kl">'+L.map(({b,d})=>{const g=itemOf(b.ingId)||{kind:'p'};
+     return '<article class="item"><div class="who"><div><b>'+esc(b.name||g.name||'?')+'</b><small>'+fmtQty(n(b.qtyLeft),g.kind)+' · '+esc(b.exp)+'</small></div></div><div class="st"><span class="pill '+(d<0?'bad':'warn')+'">'+exWhen(d)+'</span>'+
+     (d<0?'<button class="btn sm bad" data-sk="k-use" data-t="waste" data-id="'+esc(b.id)+'">شيلتها (هدر)</button>':'<button class="btn sm pri" data-sk="k-use" data-t="used" data-id="'+esc(b.id)+'">استخدمتها</button>')+'</div></article>'}).join('')+'</div>'
+   :'<div class="empty">مفيش حاجة قربت تنتهي. كله تمام ✓</div>')+
+   '<div class="kfoot"><button class="btn pri lg" data-act="close">تمام، خلصت</button></div>';
+}
+async function exUse(id,type){
+  const t=T();const {S,wr,toast,uid}=t;const b=openB().find(x=>x.id===id);if(!b||!KS.staffId)return;
+  const q=r3(n(b.qtyLeft));if(!(q>0))return;
+  const ts=firebase.firestore.FieldValue.serverTimestamp(),bt=S.db.batch();
+  bt.update(S.db.doc('inv_batches/'+id),{qtyLeft:0,open:false});
+  const mv={type:type==='used'?'used':'waste',ingId:b.ingId,name:b.name,qty:q,batchId:id,date:todayK(),exp:b.exp||null,byId:KS.staffId,byName:KS.name,ts};
+  if(type!=='used')mv.reason='انتهت الصلاحية';
+  bt.set(S.db.doc('inv_moves/'+uid('m')),mv);
+  if(await wr(()=>bt.commit())){toast(type==='used'?'تمام، اتسجّلت ✓':'اتسجّلت هدر');kDraw()}
+}
+/* للمدير: قيمة المعرّض للهدر + اللي اتوفّر + هدر الصلاحية الشهر ده */
+const EX={m:null,rows:null,loading:false};
+function exLoad(){
+  const t=T();const mo=curMonth();if(EX.loading||(EX.m===mo&&EX.rows))return;
+  EX.loading=true;EX.m=mo;
+  t.S.db.collection('inv_moves').where('date','>=',mo+'-01').get().then(q=>{EX.rows=t.mapDocs(q).filter(m=>m.type==='used'||(m.type==='waste'&&m.reason==='انتهت الصلاحية'));EX.loading=false;redrawExpiry()}).catch(()=>{EX.rows=[];EX.loading=false;redrawExpiry()});
+}
+function redrawExpiry(){const {S,$}=T();if(S.view==='admin'&&S.tab==='expiry'&&$('#abody')&&!document.querySelector('#modal .sheet'))$('#abody').innerHTML=tabExpiry()}
+function exMoney(){
+  const rows=EX.rows||[];let saved=0,lost=0,ns=0;
+  rows.forEach(m=>{const v=n(m.qty)*perBase(m.ingId);if(m.type==='used'){saved+=v;ns++}else lost+=v});
+  let risk=0;exList().forEach(x=>{risk+=n(x.b.qtyLeft)*perBase(x.b.ingId)});
+  return {saved,lost,ns,risk};
+}
+function exPanel(){
+  exLoad();const m=exMoney(),L=exList();
+  const tile=(c,v,l)=>'<div class="stat '+c+'"><b class="num">'+v+'</b><span>'+l+'</span></div>';
+  return '<section class="sec"><h3>حصيلة الصلاحية · '+monthLabel(curMonth())+'</h3><div class="tiles">'+
+    tile('ok',egp(m.saved),'وفّرنا (استُخدمت قبل ما تنتهي)')+tile(m.lost>0?'bad':'ok',egp(m.lost),'هدر انتهاء صلاحية')+tile(m.risk>0?'warn':'ok',egp(m.risk),'معرّض للهدر دلوقتي ('+L.length+' دفعة)')+'</div>'+
+    '<small class="muted">"وفّرنا" بيتحسب لما الباريستا يدوس "استخدمتها" على دفعة قربت تنتهي من التابلت. القيم بسعر الشراء المسجّل في الخامة.</small></section>';
+}
 function whoOpenK(){window.ThrillsX&&window.ThrillsX.whoOpen('inv')}
-window.ThrillsStock={tab,clear,sub,ensure,attention,summary,kioskOpen:kOpen,lowItems,hasItems:()=>itemsPub().length>0,_t:{plan,state,K,KS,onHand,itemsPub}};
+window.ThrillsStock={tab,clear,sub,ensure,attention,summary,kioskOpen:(id,m)=>{const pm=K.preMode;K.preMode=null;kOpen(id,m||pm)},banner:exBanner,watch:kSub,exList,lowItems,hasItems:()=>itemsPub().length>0,_t:{plan,state,K,KS,onHand,itemsPub}};
 })();
