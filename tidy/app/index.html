@@ -223,13 +223,14 @@ function homeView(t,sg){
   return h;
 }
 function guideView(t){
-  return '<div class="sec"><h2>تجهيز الجهاز في المحل</h2><ol class="steps">'+
-   '<li><div><b>اختار الجهاز.</b><br><small class="muted">أي تابلت أو موبايل أندرويد/آيفون بإنترنت. مفيش جهاز مخصوص ولا بنبيع أجهزة.</small></div></li>'+
-   '<li><div><b>افتح رابط Tidy.</b><br><small class="muted">من المتصفح (Chrome أو Safari) على نفس الرابط ده وادخل بحسابك.</small></div></li>'+
-   '<li><div><b>ثبّته كتطبيق.</b><br><small class="muted">أندرويد: قايمة المتصفح ← "تثبيت التطبيق". آيفون: زر المشاركة ← "إضافة إلى الشاشة الرئيسية".</small></div></li>'+
-   '<li><div><b>خلّيه ثابت عند الباب.</b><br><small class="muted">الموظفين بيسجلوا حضورهم بمسح QR من الجهاز ده أو من موبايلاتهم.</small></div></li>'+
-   '<li><div><b>أضف فروعك وموظفينك.</b><br><small class="muted">بتبقى متاحة من وحدة الحضور أول ما تتفتح على حسابك. أو ابعتلنا القايمة ونضيفها معاك.</small></div></li></ol></div>'+
-   '<div class="sec"><h2>نصائح</h2><ul class="feat"><li>استخدم شاحن ثابت للجهاز لو هيفضل شغال طول اليوم.</li><li>ادخل بحساب المالك على موبايلك للمتابعة من أي مكان.</li><li>غيّر كلمة السر لو شاركتها مع حد.</li></ul></div>';
+  var u=runBase(t);
+  return '<div class="sec"><h2>ابدأ في 4 خطوات</h2><ol class="steps">'+
+   '<li><div><b>افتح لوحة المدير.</b><br><small class="muted">من تاب "الرئيسية" اضغط "لوحة المدير". ده تطبيق محلك الكامل بحدود باقتك.</small></div></li>'+
+   '<li><div><b>ضيف موظفينك.</b><br><small class="muted">من لوحة المدير ← الموظفين. كل موظف بياخد كود يسجل بيه حضوره.</small></div></li>'+
+   '<li><div><b>جهّز التابلت أو الموبايل في المحل.</b><br><small class="muted">افتح رابط "شاشة الموظفين" على الجهاز ثم ثبّته كتطبيق (أندرويد: قايمة المتصفح ← تثبيت التطبيق. آيفون: مشاركة ← إضافة للشاشة الرئيسية). الرابط ده مخصص للموظفين ومش بيفتح لوحة المدير.</small></div></li>'+
+   '<li><div><b>تابع من موبايلك.</b><br><small class="muted">ادخل بحساب المالك على نفس الرابط، وفتح "لوحة المدير" في أي وقت.</small></div></li></ol>'+
+   '<div class="row2"><a class="btn" href="'+esc(u)+'#manager">لوحة المدير</a><a class="btn g" href="'+esc(u)+'">شاشة الموظفين</a></div></div>'+
+   '<div class="sec"><h2>نصائح</h2><ul class="feat"><li>استخدم شاحن ثابت للجهاز لو هيفضل شغال طول اليوم.</li><li>غيّر كلمة السر لو شاركت الحساب مع حد.</li><li>الدفع والتجديد من تاب "الاشتراك والدفع".</li></ul></div>';
 }
 function billView(t,sg){
   var h='<div class="sec"><h2>اشتراكك</h2><dl class="kv"><dt>المحل</dt><dd>'+esc(t.name)+'</dd><dt>الباقة</dt><dd>'+esc(t.plan)+' · '+(PLANS[t.plan]||{p:'?'}).p+' ج/شهر</dd><dt>الحالة</dt><dd>'+esc(statusLabel(sg,t))+'</dd>'+
@@ -334,7 +335,7 @@ document.addEventListener('submit',function(e){
   else if(e.target.id==='pf'){doPay()}
 });
 // الباقة من رابط الموقع ?plan=Pro يفتح التسجيل
-try{var q=new URLSearchParams(location.search),pl=q.get('plan');if(pl&&PLANS[pl])S.plan=pl;if(q.get('signup')==='1'||pl)S.mode='signup';if(q.get('tab')){S.stay=1;if(q.get('tab')==='bill'||q.get('tab')==='guide'||q.get('tab')==='home')S.tab=q.get('tab')}}catch(e){}
+try{var q=new URLSearchParams(location.search),pl=q.get('plan');if(pl&&PLANS[pl])S.plan=pl;if(q.get('signup')==='1'||pl)S.mode='signup';var hh=(location.hash||'').replace('#','');if(!q.get('tab')&&(hh==='bill'||hh==='guide'))q.set('tab',hh);if(q.get('tab')){S.stay=1;if(q.get('tab')==='bill'||q.get('tab')==='guide'||q.get('tab')==='home')S.tab=q.get('tab')}}catch(e){}
 })();
 </script>
 </body>
