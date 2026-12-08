@@ -60,6 +60,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .center{min-height:80vh;display:flex;align-items:center;justify-content:center}
 .box{width:100%;max-width:420px;border:2.5px solid var(--ink);border-radius:18px;background:var(--card);padding:24px;box-shadow:6px 6px 0 var(--ink)}
 .box h1{font-size:28px;margin-bottom:6px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13.5px}
 .fld{display:flex;flex-direction:column;gap:4px;margin-top:12px}
 .fld label{font-size:13px;font-weight:600}
 .fld input,.fld select,.fld textarea{min-height:44px;border:2.5px solid var(--ink);border-radius:10px;background:var(--bg);padding:8px 12px;width:100%;min-width:0}
@@ -264,7 +265,8 @@ function modalView(){
     return mshell('عميل جديد','<form id="nf">'+
      fld('اسم المحل *','n_name',p.name,'required maxlength="80"')+
      '<div class="two">'+fld('اسم المالك','n_owner',p.owner,'maxlength="80"')+fld('تليفون *','n_phone',p.phone,'required dir="ltr" inputmode="tel"')+'</div>'+
-     fld('إيميل المالك (للدخول) *','n_email',p.email,'required type="email" dir="ltr"')+
+     fld('إيميل المالك (للدخول)','n_email',p.email,'type="email" dir="ltr"')+
+     '<label class="chk"><input type="checkbox" id="n_exist"> عميل شغال بالفعل (من غير حساب دخول دلوقتي، حالته نشط)</label>'+
      '<div class="two"><div class="fld"><label for="n_plan">الباقة</label><select id="n_plan">'+planOpts(p.plan||'Starter')+'</select></div>'+fld('أيام التجربة','n_days',String(TRIAL_DAYS),'type="number" min="1" max="60" dir="ltr"')+'</div>'+
      '<div class="fld"><label for="n_notes">ملاحظات</label><textarea id="n_notes" maxlength="300">'+esc(p.notes||'')+'</textarea></div>'+
      '<div class="err" id="merr"></div><div class="row2"><button class="btn dark" id="nsub" type="submit">إنشاء العميل</button><button class="btn" type="button" data-a="mclose">إلغاء</button></div></form>');
@@ -311,6 +313,11 @@ function newTenant(f){
   var name=f.name.trim(),email=f.email.trim().toLowerCase(),phone=f.phone.trim();
   if(name.length<2)return merr('اكتب اسم المحل');
   if(phone.replace(/\D/g,'').length<10)return merr('التليفون غير صحيح');
+  if(f.exist){
+    var bt=document.getElementById('nsub');bt.disabled=true;merr('');
+    var t0=now(),id0=slug(name);
+    return db.doc('tenants/'+id0).set({name:name,plan:f.plan,status:'active',ownerName:f.owner.trim(),ownerEmail:email||null,ownerUid:null,phone:phone,notes:f.notes.trim(),trialStart:null,trialEnds:null,nextBilling:t0+30*DAY,paidTotal:0,existing:true,createdAt:fb.firestore.FieldValue.serverTimestamp(),leadId:null}).then(function(){S.tab='tenants';closeM();toast('اتضاف '+name+' كعميل نشط')}).catch(function(e){bt.disabled=false;merr('حصل خطأ: '+(e&&e.message||e))});
+  }
   if(!/^\S+@\S+\.\S+$/.test(email))return merr('الإيميل غير صحيح');
   var days=Math.max(1,Math.min(60,parseInt(f.days,10)||TRIAL_DAYS));
   var pass=genPass(),tid=slug(name);
@@ -368,7 +375,7 @@ document.addEventListener('submit',function(e){
   var f=e.target;
   if(f.id==='lf'){e.preventDefault();var er=document.getElementById('lerr');er.textContent='';
     auth.signInWithEmailAndPassword(document.getElementById('em').value.trim(),document.getElementById('pw').value).catch(function(x){er.textContent=(x&&(x.code==='auth/invalid-credential'||x.code==='auth/wrong-password'||x.code==='auth/user-not-found'))?'الإيميل أو كلمة السر غلط':'مشكلة في الدخول: '+(x&&x.code||x)})}
-  else if(f.id==='nf'){e.preventDefault();newTenant({name:v('n_name'),owner:v('n_owner'),phone:v('n_phone'),email:v('n_email'),plan:v('n_plan'),days:v('n_days'),notes:v('n_notes')})}
+  else if(f.id==='nf'){e.preventDefault();newTenant({name:v('n_name'),owner:v('n_owner'),phone:v('n_phone'),email:v('n_email'),plan:v('n_plan'),days:v('n_days'),notes:v('n_notes'),exist:!!(document.getElementById('n_exist')||{}).checked})}
   else if(f.id==='ef'){e.preventDefault();saveEdit(f.dataset.id,{name:v('e_name'),owner:v('e_owner'),phone:v('e_phone'),plan:v('e_plan'),st:v('e_st'),tr:v('e_tr'),nb:v('e_nb'),notes:v('e_notes')})}
   else if(f.id==='pf'){e.preventDefault();savePay(f.dataset.id,{amt:v('p_amt'),mo:v('p_mo'),m:v('p_m'),n:v('p_n')})}
 });
