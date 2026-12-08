@@ -1,7 +1,7 @@
 (function(){
 'use strict';
 // رقم واتساب خدمة العملاء بصيغة دولية من غير + (مثال: 201001234567). فاضي = لسه مش مضاف.
-var CONFIG={whatsapp:''};
+var CONFIG={whatsapp:'201033612556',display:'01033612556'};
 function $(s,r){return (r||document).querySelector(s)}
 function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))}
 function wa(msg){return CONFIG.whatsapp?'https://wa.me/'+CONFIG.whatsapp+'?text='+encodeURIComponent(msg):'#'}
@@ -16,7 +16,7 @@ function setWa(a,note,msg){
   else{a.removeAttribute('aria-disabled');note.hidden=true}
 }
 function validPhone(v){return /^(\+?20|0)?1[0125]\d{8}$/.test(String(v||'').replace(/[\s-]/g,''))}
-var wnum=$('#wnum');if(wnum&&CONFIG.whatsapp)wnum.textContent='+'+CONFIG.whatsapp;
+var wnum=$('#wnum');if(wnum&&CONFIG.whatsapp)wnum.textContent=CONFIG.display;
 
 /* ===== صفحة الطلب ===== */
 var of=$('#of');
