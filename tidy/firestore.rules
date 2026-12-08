@@ -18,17 +18,6 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // مهلة بعد نهاية التجربة/الاشتراك (أيام) بتتقفل بعدها الكتابة في بيانات العميل. بتتستخدم في وحدات المرحلة 3.
-    function ms(v) { return v is timestamp ? v.toMillis() : v; }
-    function tenantOk(tid) {
-      let t = get(/databases/$(database)/documents/tenants/$(tid)).data;
-      let nowMs = request.time.toMillis();
-      let grace = 3 * 86400000;
-      return t.status == 'active'
-        ? (t.nextBilling == null || nowMs < ms(t.nextBilling) + grace)
-        : (t.status == 'trial' && nowMs < (('trialEnds' in t && t.trialEnds != null) ? ms(t.trialEnds) : ms(t.trialStart) + 14 * 86400000) + grace);
-    }
-
     // تسجيل ذاتي: المحل بيتنشأ بـ uid صاحبه كـ id (يعني محل واحد لكل حساب)، حالة تجريبي، باقة من القايمة، وبداية التجربة = وقت السيرفر.
     // نهاية التجربة بتتحسب = trialStart + 14 يوم (مش بتتخزن من العميل). ومحدش يغير حالته/باقته بعد كده (الكتابة لمالك المنصة بس).
     function selfTenant(tid) {
