@@ -68,7 +68,7 @@ var LOGO='<div class="logo"><svg viewBox="139 127 317 135" role="img" aria-label
 var DAY=864e5,TRIAL=14,GRACE=3;
 var SUPPORT='201033612556',SUPPORT_SHOW='01033612556';
 // عنوان إنستاباي لاستلام الدفع. لو فاضي بنطلب من العميل يكلم الدعم ياخده. (املاه قبل البيع)
-var PAY_ADDR='';
+var PAY_ADDR='zyadtarek12@instapay';var PAY_LINK='https://ipn.eg/S/zyadtarek12/instapay/5jLAWq';
 var PLANS={
   Starter:{p:299,lim:'فرع واحد · لحد 10 موظفين',mods:{att:1,pay:1,exp:1,inv:0,po:0,acc:0,cmp:0}},
   Pro:{p:599,lim:'لحد 3 فروع · لحد 30 موظف',mods:{att:1,pay:1,exp:1,inv:1,po:1,acc:0,cmp:0}},
@@ -240,7 +240,7 @@ function billView(t,sg){
   var pend=S.reqs.some(function(r){return r.status==='pending'});
   var plan=S.payPlan||t.plan,mo=S.payMo||1,amt=(PLANS[plan]||PLANS.Starter).p*mo;
   h+='<div class="sec"><h2>الدفع</h2><ol class="steps">'+
-   '<li><div><b>حوّل المبلغ على إنستاباي.</b><br>'+(PAY_ADDR?'<span class="cred" style="display:inline-block;margin:6px 0">'+esc(PAY_ADDR)+'</span>':'<small class="muted">اطلب عنوان الدفع من الدعم على واتساب.</small> <a class="btn s g" target="_blank" rel="noopener" href="'+esc(wa('أهلاً، عايز عنوان إنستاباي لدفع اشتراك "'+t.name+'" (باقة '+plan+').'))+'">اطلب العنوان</a>')+'</div></li>'+
+   '<li><div><b>حوّل المبلغ على إنستاباي.</b><br>'+(PAY_ADDR?'<span class="cred" style="display:inline-block;margin:6px 0">'+esc(PAY_ADDR)+'</span> <a class="btn s g" target="_blank" rel="noopener" href="'+esc(PAY_LINK)+'">افتح إنستاباي</a>':'<small class="muted">اطلب عنوان الدفع من الدعم على واتساب.</small> <a class="btn s g" target="_blank" rel="noopener" href="'+esc(wa('أهلاً، عايز عنوان إنستاباي لدفع اشتراك "'+t.name+'" (باقة '+plan+').'))+'">اطلب العنوان</a>')+'</div></li>'+
    '<li><div><b>سجّل بيانات التحويل هنا.</b><br><small class="muted">رقم العملية أو اسم المحوّل.</small></div></li>'+
    '<li><div><b>إحنا بنراجع ونفعّل.</b><br><small class="muted">عادةً في نفس اليوم. هتلاقي الحالة اتغيرت هنا.</small></div></li></ol>'+
    '<form id="pf" novalidate><div class="two"><div class="fld"><label for="p_plan">الباقة</label><select id="p_plan" data-a="payplan">'+Object.keys(PLANS).map(function(p){return '<option value="'+p+'"'+(p===plan?' selected':'')+'>'+p+' — '+PLANS[p].p+' ج</option>'}).join('')+'</select></div>'+
