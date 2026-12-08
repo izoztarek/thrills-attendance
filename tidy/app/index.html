@@ -167,8 +167,10 @@ function noTenantView(){
    '<div class="row2"><a class="btn g" target="_blank" rel="noopener" href="'+esc(wa('أهلاً، سجلت في Tidy بالإيميل '+S.user.email+' ومفيش محل ظاهر على حسابي.'))+'">كلم الدعم على واتساب</a><button class="btn" data-a="logout">خروج</button></div></div></div>';
 }
 function tabBtn(id,l,off){return '<button class="tab'+(S.tab===id?' on':'')+'"'+(off?' disabled style="opacity:.5"':'')+' data-a="tab" data-v="'+id+'">'+l+'</button>'}
+function runBase(t){return location.origin+location.pathname.replace(/app\/?(index\.html)?$/,'run/')+'?t='+encodeURIComponent(t.id)}
 function mainView(){
   var t=S.tenant,sg=stage(t),use=canUse(sg);
+  if(!S.stay&&use&&!S.redirected){S.redirected=1;location.replace(runBase(t)+'#manager');return '<div class="w"><div class="bar">'+LOGO+'</div></div>'}
   var tab=use||sg.k==='grace'?S.tab:'bill';
   var h='<div class="w"><div class="bar">'+LOGO+'<span class="who">'+esc(t.name)+'</span><span class="sp"></span><span class="chip st-'+(sg.k==='locked'||sg.k==='suspended'||sg.k==='cancelled'?'suspended':sg.k==='grace'?'trial':t.status==='active'?'active':'trial')+'">'+esc(statusLabel(sg,t))+'</span><button class="btn s" data-a="logout">خروج</button></div>';
   h+=banner(sg,t);
@@ -332,7 +334,7 @@ document.addEventListener('submit',function(e){
   else if(e.target.id==='pf'){doPay()}
 });
 // الباقة من رابط الموقع ?plan=Pro يفتح التسجيل
-try{var q=new URLSearchParams(location.search),pl=q.get('plan');if(pl&&PLANS[pl])S.plan=pl;if(q.get('signup')==='1'||pl)S.mode='signup';if(q.get('tab')==='bill')S.tab='bill'}catch(e){}
+try{var q=new URLSearchParams(location.search),pl=q.get('plan');if(pl&&PLANS[pl])S.plan=pl;if(q.get('signup')==='1'||pl)S.mode='signup';if(q.get('tab')){S.stay=1;if(q.get('tab')==='bill'||q.get('tab')==='guide'||q.get('tab')==='home')S.tab=q.get('tab')}}catch(e){}
 })();
 </script>
 </body>

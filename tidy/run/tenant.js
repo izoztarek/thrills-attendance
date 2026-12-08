@@ -8,6 +8,7 @@ try{if(tid)localStorage.setItem('tidy.tid',tid);else tid=localStorage.getItem('t
 if(!tid||!/^[A-Za-z0-9]{10,40}$/.test(tid)){location.replace('../app/');window.TIDY=null;return}
 var PLANS={Starter:{att:1,pay:1,exp:1,inv:0,po:0,acc:0,cmp:0},Pro:{att:1,pay:1,exp:1,inv:1,po:1,acc:0,cmp:0},Business:{att:1,pay:1,exp:1,inv:1,po:1,acc:1,cmp:1}};
 var TABMOD={today:'att',report:'att',staff:'att',ledger:'att',alerts:'att',orders:'po',oset:'po',stock:'inv',count:'inv',expiry:'inv',moves:'inv',ings:'inv',recs:'inv',calc:'inv',po:'po',payroll:'pay',payset:'pay',exps:'exp',pnl:'exp',acc:'acc'};
+var stl=document.createElement('style');stl.textContent='@media (max-width:820px){.tidy-acct{display:none!important}}';document.head.appendChild(stl);
 var TD=window.TIDY={tid:tid,tenant:null,unsub:null,onChange:null};
 function ms(v){return v&&v.toMillis?v.toMillis():(typeof v==='number'?v:0)}
 function tEnd(t){return t.trialEnds?ms(t.trialEnds):ms(t.trialStart)+TRIAL*DAY}
@@ -26,6 +27,17 @@ TD.stage=function(){return stage(TD.tenant)};
 TD.pub=null;
 TD.modOk=function(m){if(!m||m==='att')return true;var p=TD.tenant?(PLANS[TD.tenant.plan]||PLANS.Starter):(TD.pub&&TD.pub.mods);return !!(p&&p[m])};
 TD.allow=function(tab){return TD.modOk(TABMOD[tab])};
+TD.locked=function(tab){var m=TABMOD[tab];if(!m||!TD.tenant)return false;return !TD.modOk(m)};
+var MODINFO={att:['الحضور والانصراف','Starter'],pay:['المرتبات والسلف والإجازات','Starter'],exp:['المصروفات','Starter'],inv:['المخزون والريسبي والصلاحية','Pro'],po:['أوامر الشراء وطلبات الفروع','Pro'],acc:['تقرير المحاسب','Business'],cmp:['مقارنة الفروع','Business']};
+var PRICE={Starter:299,Pro:599,Business:1199};
+TD.kioskUrl=function(){return location.origin+location.pathname.replace(/index\.html$/,'')+'?t='+encodeURIComponent(tid)};
+TD.linkCard=function(staff){var u=TD.kioskUrl().replace(/&/g,'&amp;').replace(/"/g,'&quot;'),n=staff.length;
+  return '<section class="sec"><h3>رابط الحضور لمحلك</h3><small class="muted">افتحه على تابلت المحل أو أي جهاز. الموظفين بيبصموا منه بالاسم والرقم السري.</small>'+
+   '<label class="f" style="margin-top:8px"><input id="tidy-link" class="inp" readonly dir="ltr" value="'+u+'"></label>'+
+   '<div class="actions"><button class="btn pri" data-tidy="copy">نسخ الرابط</button><a class="btn" href="'+u+'" target="_blank" rel="noopener">فتح شاشة الحضور</a><a class="btn" data-tidy="wa" href="https://wa.me/?text='+encodeURIComponent('رابط الحضور: '+TD.kioskUrl())+'" target="_blank" rel="noopener">إرسال واتساب</a>'+(n?'':'<button class="btn" data-act="tab" data-t="staff">+ ضيف أول موظف</button>')+'</div></section>';};
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-tidy=copy]');if(!b)return;var i=document.getElementById('tidy-link');if(!i)return;i.select();try{navigator.clipboard.writeText(i.value)}catch(x){try{document.execCommand('copy')}catch(y){}}b.textContent='اتنسخ ✓';setTimeout(function(){b.textContent='نسخ الرابط'},1500)});
+TD.upsell=function(tab){var m=TABMOD[tab],i=MODINFO[m]||['هذه الميزة','Pro'];
+  return '<section class="sec" style="max-width:520px;margin:6vh auto;text-align:center"><div style="font-size:42px">🔒</div><h2 style="margin:8px 0">'+i[0]+'</h2><p class="muted">الميزة دي مش في باقتك الحالية ('+(TD.tenant&&TD.tenant.plan||'')+'). فعّلها بالترقية لباقة '+i[1]+' ('+PRICE[i[1]]+' ج/شهر)، وبياناتك وإعداداتك زي ما هي.</p><div class="actions" style="justify-content:center"><a class="btn pri" href="../app/?tab=bill&plan='+i[1]+'">رقّي لباقة '+i[1]+'</a></div></section>';};
 TD.modOf=function(tab){return TABMOD[tab]||''};
 /* Firestore path prefix */
 var orig=firebase.firestore;
