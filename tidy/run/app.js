@@ -1105,7 +1105,7 @@ document.addEventListener('change',e=>{
 /* ---------- boot ---------- */
 async function boot(){
   render();
-  const cfg=window.FIREBASE_CONFIG;
+  const cfg=window.TIDY_FIREBASE;
   if(!cfg||!cfg.apiKey||/PASTE|YOUR/i.test(cfg.apiKey)){S.cfgErr='لسه ما اتحطش إعداد Firebase. اتبع خطوات ملف README.';render();return}
   if(!window.firebase){S.cfgErr='مقدرتش أحمّل مكتبة Firebase. اتأكد من النت وافتح الصفحة تاني.';render();return}
   try{
