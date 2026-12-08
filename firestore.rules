@@ -221,5 +221,24 @@ service cloud.firestore {
     match /payitems/{id} { allow read, write: if isAdmin(); }
     match /paycfg/{doc} { allow read, write: if isAdmin(); }
     match /paymonths/{id} { allow read, write: if isAdmin(); }
+
+    // طلبات موقع Tidy (تجربة / رسالة): أي زائر يقدر يضيف طلب بشكل محدد بس، والمدير بس يقرا ويعدّل ويمسح
+    match /leads/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['kind','shop','type','branches','staff','name','phone','email','plan','pay','message','status','createdAt'])
+        && request.resource.data.kind in ['trial','message']
+        && request.resource.data.status == 'new'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80
+        && request.resource.data.phone is string && request.resource.data.phone.size() >= 10 && request.resource.data.phone.size() <= 14
+        && (!('shop' in request.resource.data) || (request.resource.data.shop is string && request.resource.data.shop.size() <= 80))
+        && (!('type' in request.resource.data) || (request.resource.data.type is string && request.resource.data.type.size() <= 40))
+        && (!('branches' in request.resource.data) || (request.resource.data.branches is number && request.resource.data.branches >= 0 && request.resource.data.branches <= 500))
+        && (!('staff' in request.resource.data) || (request.resource.data.staff is number && request.resource.data.staff >= 0 && request.resource.data.staff <= 5000))
+        && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 120))
+        && (!('plan' in request.resource.data) || request.resource.data.plan in ['Starter','Pro','Business'])
+        && (!('pay' in request.resource.data) || (request.resource.data.pay is string && request.resource.data.pay.size() <= 40))
+        && (!('message' in request.resource.data) || (request.resource.data.message is string && request.resource.data.message.size() <= 500));
+      allow read, update, delete: if isAdmin();
+    }
   }
 }

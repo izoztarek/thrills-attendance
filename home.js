@@ -29,6 +29,8 @@ function items(){
   const X=window.ThrillsX;if(X&&X.leaveSub)X.leaveSub();
   const pl=X&&X.pendingLeaves?X.pendingLeaves():0;
   if(pl)out.unshift({lvl:'warn',title:pl+' طلب إجازة مستني ردك',note:'موافقة أو رفض',acts:'<button class="btn sm" data-act="tab" data-t="ledger">افتح الطلبات</button>'});
+  /* 5) طلبات جديدة من موقع Tidy */
+  const LD=window.ThrillsLeads;if(LD){LD.sub();const nl=LD.fresh();if(nl)out.unshift({lvl:'warn',title:nl+' طلب جديد من موقع Tidy',note:'تواصل مع صاحب الطلب على واتساب',acts:'<button class="btn sm pri" data-ld="open">افتح الطلبات</button>'})}
   return {list:out,dr,hasStock:!!st};
 }
 

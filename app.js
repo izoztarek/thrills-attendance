@@ -989,7 +989,7 @@ function cfgForm(setup){
     '<div class="err" id="c-err"></div><div class="actions"><button class="btn pri" data-act="cfg-save" id="c-save">'+(setup?'ابدأ':'حفظ الإعدادات')+'</button></div>';
 }
 function setupHTML(){return '<main class="panel">'+tidyMark()+'<h2>إعداد أولي</h2><p class="muted" style="margin:0">خطوة واحدة بس. بعدها تضيف الموظفين من لوحة المدير.</p>'+cfgForm(true)+'</main>'}
-function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);return cfgForm(false)+(window.ThrillsSetup?window.ThrillsSetup.button():'')+(window.ThrillsX?window.ThrillsX.themeBox()+window.ThrillsX.backupBox():'')}
+function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);return cfgForm(false)+(window.ThrillsSetup?window.ThrillsSetup.button():'')+(window.ThrillsLeads?window.ThrillsLeads.button():'')+(window.ThrillsX?window.ThrillsX.themeBox()+window.ThrillsX.backupBox():'')}
 async function saveCfg(setup){
   const d=S.draft,err=m=>{const e=$('#c-err');if(e)e.textContent=m};
   const branches=d.branches.map(b=>({id:b.id,name:b.name.trim(),lat:b.lat==null?null:b.lat,lng:b.lng==null?null:b.lng})).filter(b=>b.name);
