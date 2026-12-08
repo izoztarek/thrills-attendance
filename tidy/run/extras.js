@@ -59,8 +59,9 @@ const MS={};   // حالة شاشة سجلي: الموظف والشهر
 const monthOf=(k,back)=>{const p=k.split('-').map(Number);const d=new Date(p[0],p[1]-1-(back||0),1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 function myRecord(meId,month){
   const t=T(),{S}=t;if(!S.staff.find(x=>x.id===meId))return;
-  MS.id=meId;MS.month=month||S.today.slice(0,7);MS.recs=null;
+  MS.id=meId;MS.month=month||S.today.slice(0,7);MS.recs=null;MS.lv=null;
   recDraw();
+  S.db.collection('leavereqs').where('staffId','==',meId).get().then(q=>{if(MS.id!==meId)return;MS.lv=t.mapDocs(q).sort((x,y)=>x.date<y.date?1:-1).slice(0,6);recDraw()}).catch(()=>{});
   const m=MS.month;
   S.db.collection('attendance').where('date','>=',m+'-01').where('date','<=',m+'-31').get()
     .then(q=>{if(MS.month!==m||MS.id!==meId)return;MS.recs=t.mapDocs(q).filter(r=>r.staffId===meId);recDraw()})
@@ -102,7 +103,8 @@ function recDraw(){
   const bon=pm?(pm.lines||[]).filter(l=>l.k==='bonus'):[],pen=pm?(pm.lines||[]).filter(l=>l.k==='penalty'):[];
   const mgr='<h3>مكافآت ('+nf(pm?pm.bonus||0:0)+' ج)</h3>'+(bon.length?'<div class="list">'+bon.map(lrow).join('')+'</div>':'<small class="muted">مفيش.</small>')+
     '<h3>جزاءات ('+nf(pm?pm.penalty||0:0)+' ج)</h3>'+(pen.length?'<div class="list">'+pen.map(lrow).join('')+'</div>':'<small class="muted">مفيش.</small>');
-  openModal('<h2>سجلي · '+esc(st.name)+'</h2>'+(best?'<div class="best"><span class="star">★</span><div><b>مبروك! إنت الموظف المثالي</b></div></div>':'')+chips+body+mgr+
+  const lv=MS.lv&&MS.lv.length?'<h3>طلبات الإجازة</h3><div class="list">'+MS.lv.map(r=>'<div class="item" style="padding:8px 0"><b>'+esc(fmtDate(r.date))+'</b><small class="muted">'+esc(r.kind||'')+'</small><span class="pill '+(LS[r.status]||LS.pending)[1]+'" style="margin-inline-start:auto">'+(LS[r.status]||LS.pending)[0]+'</span></div>').join('')+'</div>':'';
+  openModal('<h2>سجلي · '+esc(st.name)+'</h2>'+(best?'<div class="best"><span class="star">★</span><div><b>مبروك! إنت الموظف المثالي</b></div></div>':'')+chips+lv+body+mgr+
     '<div class="actions"><button class="btn" data-act="close">قفل</button></div>','wide');
 }
 
