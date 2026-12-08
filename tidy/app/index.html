@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FCF6EC">
+<title>Tidy | حسابك</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@600;700;800&family=Fredoka:wght@500;600;700&family=Readex+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* نفس ثيم تطبيق ثريلز: كريمي دافي، بالتة الآيس كريم، حواف صلبة ناعمة */
+:root{--bg:#FCF6EC;--card:#FFFCF7;--surface2:#F5E8D3;--ink:#3A2E33;--muted:#7A6B68;--line:#EBD9BF;--edge:#E6D2B2;--edge-ink:#B8645A;
+--accent:#D7897F;--acc-t:#A9524A;--accent-soft:#F8DDD8;--coral:#D7897F;--yellow:#F9B95C;--mint:#96C7B3;--lav:#BFDCE2;--sky:#6398A9;--lime:#EDC45A;--bubble:#65BCB5;
+--ok:#D9EEE4;--ok-t:#2E6F57;--warn:#FBE4B8;--bad:#F7D8D2;--bad-t:#B03F36;--on-ink:#FFFCF7;--ink-on:#3A2E33;
+--f-display:'Fredoka','Baloo Bhaijaan 2',Tahoma,sans-serif;--f-body:'Readex Pro','Baloo Bhaijaan 2',Tahoma,system-ui,sans-serif;
+--r-s:12px;--r-m:18px;--r-l:24px}
+:root[data-theme="dark"]{--bg:#231C1A;--card:#2D2522;--surface2:#3A2F2A;--ink:#F1E6D8;--muted:#B3A294;--line:#483C35;--edge:#1A1411;--edge-ink:#8E4A42;
+--acc-t:#EFA79E;--accent-soft:#4C3330;--ok:#243A31;--ok-t:#8CD0B2;--warn:#3E3220;--bad:#412622;--bad-t:#F0A094;--on-ink:#231C1A;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15.5px/1.6 var(--f-body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 100% 0,color-mix(in srgb,var(--yellow) 16%,transparent) 0 200px,transparent 201px),radial-gradient(circle at 0 100%,color-mix(in srgb,var(--mint) 14%,transparent) 0 160px,transparent 161px)}
+h1,h2,h3{font-family:var(--f-display);font-weight:700;margin:0;line-height:1.2;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.w{max-width:1100px;margin:0 auto;padding-block:16px 80px}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.logo{font:700 1.9rem var(--f-display);display:flex;align-items:center;gap:8px;color:var(--acc-t);direction:ltr}
+.logo i{width:26px;height:26px;border-radius:50% 50% 50% 5px;transform:rotate(-12deg);background:var(--yellow);display:inline-block}
+.sp{flex:1}
+.who{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 18px;border:1.5px solid var(--line);border-radius:999px;background:var(--card);cursor:pointer;font-weight:700;box-shadow:0 2px 0 var(--edge);text-decoration:none;color:var(--ink);transition:transform .12s,border-color .12s}
+.btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.btn:active{transform:translateY(2px);box-shadow:0 0 0 var(--edge)}
+.btn.dark{background:var(--accent);border-color:var(--edge-ink);color:var(--ink-on);box-shadow:0 3px 0 var(--edge-ink)}
+.btn.dark:active{box-shadow:0 0 0 var(--edge-ink)}
+.btn.y{background:var(--yellow);color:var(--ink-on)}
+.btn.g{background:var(--mint);color:var(--ink-on)}
+.btn.r{background:var(--bad);color:var(--bad-t)}
+.btn.s{min-height:38px;padding:0 14px;font-size:13px}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tab{min-height:42px;padding:0 18px;border:1.5px solid var(--line);border-radius:999px;background:var(--card);cursor:pointer;font-weight:600;box-shadow:0 2px 0 var(--edge)}
+.tab.on{background:var(--accent-soft);border-color:var(--accent);color:var(--acc-t)}
+.tab b{display:inline-block;min-width:22px;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--ink-on);margin-inline-start:6px;font-size:12px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.stat{border:1.5px solid var(--line);border-radius:var(--r-l);background:var(--card);padding:14px 16px;min-width:0;box-shadow:0 3px 0 var(--edge)}
+.stat small{display:block;color:var(--muted);font-size:13px}
+.stat strong{font:700 30px var(--f-display);line-height:1.2}
+.stat.c1{background:color-mix(in srgb,var(--mint) 38%,var(--card))}.stat.c2{background:color-mix(in srgb,var(--yellow) 38%,var(--card))}.stat.c3{background:color-mix(in srgb,var(--lav) 55%,var(--card))}.stat.c4{background:color-mix(in srgb,var(--coral) 30%,var(--card))}
+.sec{border:1.5px solid var(--line);border-radius:var(--r-l);background:var(--card);padding:16px 16px 20px;margin-bottom:16px;box-shadow:0 3px 0 var(--edge)}
+.sec h2{font-size:1.2rem;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+.sec h2::before{content:'';flex:none;width:14px;height:14px;border-radius:50% 50% 50% 4px;background:var(--yellow);transform:rotate(-12deg)}
+.list{display:flex;flex-direction:column;gap:12px}
+.card{border:1.5px solid var(--line);border-radius:var(--r-m);background:var(--card);padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0;box-shadow:0 3px 0 var(--edge)}
+.card .top{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.card .top h3{font-size:1.1rem;flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.meta{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.meta span{overflow-wrap:anywhere}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-block;border:1.5px solid var(--line);border-radius:999px;padding:0 10px;font-size:12.5px;font-weight:600;background:var(--surface2);white-space:nowrap}
+.st-trial{background:var(--warn);color:#8A4E0E}.st-active{background:var(--ok);color:var(--ok-t)}.st-overdue,.st-suspended,.st-cancelled,.st-lost{background:var(--bad);color:var(--bad-t)}
+.st-new{background:var(--yellow);color:var(--ink-on)}.st-contacted{background:var(--lav);color:var(--ink-on)}.st-paid{background:var(--ok);color:var(--ok-t)}
+.empty{color:var(--muted);padding:10px 2px}
+.note{background:var(--warn);border:1.5px dashed var(--yellow);border-radius:var(--r-m);padding:8px 12px;font-size:13.5px;color:#6b430f}
+:root[data-theme="dark"] .note{color:#F2C07A}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.filters .tab{min-height:36px;padding:0 12px;font-size:13px}
+.center{min-height:80vh;display:flex;align-items:center;justify-content:center}
+.box{width:100%;max-width:420px;border:1.5px solid var(--line);border-radius:var(--r-l);background:var(--card);padding:24px;box-shadow:0 4px 0 var(--edge)}
+.box h1{font-size:1.8rem;margin-bottom:6px;color:var(--acc-t)}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13.5px}
+.fld{display:flex;flex-direction:column;gap:4px;margin-top:12px}
+.fld label{font-size:13px;font-weight:600}
+.fld input,.fld select,.fld textarea{min-height:44px;border:1.5px solid var(--line);border-radius:var(--r-s);background:var(--surface2);padding:8px 12px;width:100%;min-width:0}
+.fld textarea{min-height:70px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.two{grid-template-columns:1fr}}
+.err{color:var(--bad-t);font-size:13.5px;margin-top:10px;min-height:1.2em}
+.ov{position:fixed;inset:0;background:rgba(58,46,51,.5);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:0 0 env(safe-area-inset-bottom,0px)}
+@media (min-width:700px){.ov{align-items:center}}
+.md{width:100%;max-width:560px;max-height:92vh;overflow:auto;border:1.5px solid var(--line);border-radius:var(--r-l) var(--r-l) 0 0;background:var(--card);padding:20px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+@media (min-width:700px){.md{border-radius:var(--r-l)}}
+.md h2{font-size:1.3rem;margin-bottom:4px}
+.row2{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.cred{border:1.5px dashed var(--hard,#DCC6A6);border-radius:var(--r-s);padding:12px;margin-top:12px;background:var(--surface2);overflow-wrap:anywhere;font-family:ui-monospace,Menlo,monospace;font-size:14px;white-space:pre-wrap;direction:ltr;text-align:left}
+code{direction:ltr;unicode-bidi:embed;background:var(--surface2);border:1.5px solid var(--line);border-radius:6px;padding:0 6px;overflow-wrap:anywhere}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--on-ink);padding:10px 18px;border-radius:999px;z-index:99;font-weight:600;max-width:90vw}
+</style>
+<style>
+.hero{max-width:460px;margin:0 auto;padding-block:24px 60px}
+.seg{display:flex;gap:6px;background:var(--surface2);border:1.5px solid var(--line);border-radius:999px;padding:4px;margin:14px 0 4px}
+.seg button{flex:1;min-height:40px;border-radius:999px;border:0;background:none;cursor:pointer;font-weight:700;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--acc-t);box-shadow:0 2px 0 var(--edge)}
+.lead{color:var(--muted);margin:6px 0 0}
+.bar2{height:14px;border-radius:999px;background:var(--surface2);border:1.5px solid var(--line);overflow:hidden;margin:8px 0 4px}
+.bar2 i{display:block;height:100%;background:linear-gradient(90deg,var(--yellow),var(--accent));border-radius:999px}
+.big{font:700 2.2rem var(--f-display);line-height:1.1}
+.feat{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.feat li{display:flex;gap:8px;align-items:center}
+.feat li::before{content:'✓';flex:none;width:22px;height:22px;border-radius:50%;background:var(--ok);color:var(--ok-t);display:grid;place-items:center;font-weight:700;font-size:13px}
+.feat li.off{color:var(--muted)}
+.feat li.off::before{content:'–';background:var(--surface2);color:var(--muted)}
+.mods{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.mod{border:1.5px solid var(--line);border-radius:var(--r-m);padding:12px;background:var(--surface2);display:flex;flex-direction:column;gap:4px}
+.mod.lock{opacity:.6}
+.mod b{font-family:var(--f-display);font-size:1.02rem}
+.steps{counter-reset:s;list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start}
+.steps li::before{content:counter(s);flex:none;width:28px;height:28px;border-radius:50%;background:var(--yellow);color:var(--ink-on);font-weight:700;display:grid;place-items:center}
+.ck{display:flex;gap:10px;align-items:center;padding:8px 2px;cursor:pointer}
+.ck input{width:20px;height:20px;accent-color:var(--accent)}
+.ck.done span{text-decoration:line-through;color:var(--muted)}
+.ban{border:1.5px solid var(--line);border-radius:var(--r-m);padding:12px 14px;margin-bottom:14px;background:var(--warn);color:#6b430f}
+.ban.bad{background:var(--bad);color:var(--bad-t)}
+.ban.ok{background:var(--ok);color:var(--ok-t)}
+:root[data-theme="dark"] .ban{color:#F2C07A}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:8px 0 0}
+.kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.tos{display:flex;gap:8px;align-items:flex-start;margin-top:14px;font-size:13.5px}
+.tos input{margin-top:4px;accent-color:var(--accent)}
+a.lnk{color:var(--acc-t);font-weight:600}
+</style></head>
+<body>
+<div id="app"></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="../firebase-config.js"></script>
+<script>
+(function(){
+'use strict';
+var DAY=864e5,TRIAL=14,GRACE=3;
+var SUPPORT='201033612556',SUPPORT_SHOW='01033612556';
+// عنوان إنستاباي لاستلام الدفع. لو فاضي بنطلب من العميل يكلم الدعم ياخده. (املاه قبل البيع)
+var PAY_ADDR='';
+var PLANS={
+  Starter:{p:299,lim:'فرع واحد · لحد 10 موظفين',mods:{att:1,pay:1,exp:1,inv:0,po:0,acc:0,cmp:0}},
+  Pro:{p:599,lim:'لحد 3 فروع · لحد 30 موظف',mods:{att:1,pay:1,exp:1,inv:1,po:1,acc:0,cmp:0}},
+  Business:{p:1199,lim:'فروع وموظفين أكتر',mods:{att:1,pay:1,exp:1,inv:1,po:1,acc:1,cmp:1}}
+};
+var MODS=[['att','الحضور والانصراف','QR للموظفين + سجل يومي وتأخيرات'],['pay','المرتبات والسلف والإجازات','تقفيل الشهر لوحده'],['exp','المصروفات','تسجيل ومتابعة'],['inv','المخزون والريسبي','خامات وتكلفة الصنف'],['po','أوامر الشراء','للموردين'],['acc','تقرير المحاسب','ملخص جاهز آخر الشهر'],['cmp','مقارنة الفروع','أداء كل فرع جنب بعض']];
+var BIZ=['كافيه','مطعم','آيس كريم / حلويات','مخبز','محل تجزئة','أخرى'];
+var METHODS=['InstaPay','نقدي','تحويل بنكي','أخرى'];
+var ST={trial:'تجريبي',active:'نشط',overdue:'متأخر',suspended:'موقوف',cancelled:'ملغي'};
+var RS={pending:'بانتظار التأكيد',confirmed:'تم التأكيد ✓',rejected:'مرفوض'};
+var $app=document.getElementById('app');
+var fb=firebase,cfg=window.TIDY_FIREBASE;
+fb.initializeApp(cfg);
+var auth=fb.auth(),db=fb.firestore();
+var S={ready:false,user:null,tenant:null,reqs:[],pays:[],state:{},tab:'home',mode:'login',busy:false,signing:false,msg:'',toast:'',plan:'Pro',noTenant:false};
+var unsub=[];
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function now(){return Date.now()}
+function ms(v){return v&&v.toMillis?v.toMillis():(typeof v==='number'?v:0)}
+function fdate(m){if(!m)return '—';var d=new Date(m);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function normPhone(v){var d=String(v||'').replace(/\D/g,'');if(d.indexOf('0020')===0)d=d.slice(3);else if(d.indexOf('20')===0&&d.length===12)d='0'+d.slice(2);else if(d.length===10&&d[0]==='1')d='0'+d;return d}
+function validPhone(d){return /^01[0125]\d{8}$/.test(d)}
+function wa(text){return 'https://wa.me/'+SUPPORT+'?text='+encodeURIComponent(text)}
+function toast(m){S.toast=m;var t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';t.setAttribute('role','status');document.body.appendChild(t)}t.textContent=m;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(function(){t.hidden=true},2800)}
+
+/* ---------- حالة الاشتراك ---------- */
+function tEnd(t){return t.trialEnds?ms(t.trialEnds):ms(t.trialStart)+TRIAL*DAY}
+function stage(t){
+  var n=now();
+  if(!t)return {k:'none'};
+  if(t.status==='suspended')return {k:'suspended'};
+  if(t.status==='cancelled')return {k:'cancelled'};
+  var end,k0;
+  if(t.status==='trial'){end=tEnd(t);k0='trial'}
+  else{end=ms(t.nextBilling);k0='active';if(!end)return {k:'active',left:null,end:0}}
+  if(n<end)return {k:k0,left:Math.ceil((end-n)/DAY),end:end};
+  if(n<end+GRACE*DAY)return {k:'grace',left:GRACE-Math.floor((n-end)/DAY),end:end,was:k0};
+  return {k:'locked',end:end,was:k0};
+}
+function canUse(sg){return sg.k==='trial'||sg.k==='active'}
+
+/* ---------- تحميل البيانات ---------- */
+function stopAll(){unsub.forEach(function(f){try{f()}catch(e){}});unsub=[]}
+function loadTenant(u){
+  stopAll();S.noTenant=false;
+  db.doc('userTenants/'+u.uid).get().then(function(s){
+    if(!s.exists){S.noTenant=true;S.ready=true;render();return}
+    var tid=s.data().tid;S.tid=tid;
+    unsub.push(db.doc('tenants/'+tid).onSnapshot(function(d){S.tenant=d.exists?Object.assign({id:d.id},d.data()):null;S.ready=true;render()},function(e){S.ready=true;S.msg='مقدرناش نقرا بيانات المحل ('+(e.code||'')+')';render()}));
+    unsub.push(db.collection('payReqs').where('tid','==',tid).onSnapshot(function(q){S.reqs=q.docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return ms(b.createdAt)-ms(a.createdAt)});render()},function(){}));
+    unsub.push(db.doc('tenants/'+tid+'/state/onboarding').onSnapshot(function(d){S.state=d.exists?d.data():{};render()},function(){}));
+  }).catch(function(e){S.ready=true;S.msg='حصل خطأ في التحميل ('+(e.code||e.message)+')';render()});
+}
+auth.onAuthStateChanged(function(u){
+  S.user=u;
+  if(S.signing)return;
+  if(!u){stopAll();S.tenant=null;S.ready=true;render();return}
+  S.ready=false;render();loadTenant(u);
+});
+
+/* ---------- العرض ---------- */
+function render(){
+  if(document.activeElement&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&document.getElementById('af'))return;
+  if(!S.ready){$app.innerHTML='<div class="center"><div class="box"><div class="logo"><i></i>Tidy</div><p class="lead">بنحمّل…</p></div></div>';return}
+  if(!S.user){$app.innerHTML=authView();return}
+  if(S.noTenant||!S.tenant){$app.innerHTML=noTenantView();return}
+  $app.innerHTML=mainView();
+}
+function authView(){
+  var su=S.mode==='signup';
+  var h='<div class="hero"><div class="logo"><i></i>Tidy</div>'+
+   '<div class="box" style="max-width:none;margin-top:14px"><h1>'+(su?'ابدأ تجربتك المجانية':'أهلاً بيك تاني')+'</h1>'+
+   '<p class="lead">'+(su?'14 يوم كاملة من غير كارت بنك. بتبدأ فورًا بعد التسجيل.':'ادخل بإيميل وكلمة سر محلك.')+'</p>'+
+   '<div class="seg" role="tablist"><button type="button" class="'+(su?'on':'')+'" data-a="mode" data-v="signup">حساب جديد</button><button type="button" class="'+(su?'':'on')+'" data-a="mode" data-v="login">دخول</button></div>'+
+   '<form id="af" autocomplete="on" novalidate>';
+  if(su){
+    h+=fld('اسم المحل *','s_shop','','autocomplete="organization" maxlength="80"')+
+      '<div class="two">'+fld('اسمك *','s_name','','autocomplete="name" maxlength="80"')+fld('موبايل *','s_phone','','type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="01xxxxxxxxx"')+'</div>'+
+      '<div class="two"><div class="fld"><label for="s_biz">نوع النشاط</label><select id="s_biz">'+BIZ.map(function(b){return '<option>'+esc(b)+'</option>'}).join('')+'</select></div>'+
+      '<div class="fld"><label for="s_plan">الباقة</label><select id="s_plan">'+Object.keys(PLANS).map(function(p){return '<option value="'+p+'"'+(p===S.plan?' selected':'')+'>'+p+' — '+PLANS[p].p+' ج/شهر</option>'}).join('')+'</select></div></div>';
+  }
+  h+=fld('الإيميل *','a_em','','type="email" dir="ltr" autocomplete="username" required')+
+     fld('كلمة السر *'+(su?' (8 حروف على الأقل)':''),'a_pw','','type="password" dir="ltr" autocomplete="'+(su?'new-password':'current-password')+'" required');
+  if(su)h+='<label class="tos"><input type="checkbox" id="s_tos"><span>موافق على <a class="lnk" target="_blank" rel="noopener" href="../../site/terms.html">الشروط والأحكام</a> و<a class="lnk" target="_blank" rel="noopener" href="../../site/privacy.html">سياسة الخصوصية</a></span></label>';
+  h+='<div class="err" id="aerr" role="alert">'+esc(S.msg)+'</div>'+
+     '<button class="btn dark" style="width:100%" type="submit"'+(S.busy?' disabled':'')+'>'+(su?'ابدأ التجربة':'دخول')+'</button>'+
+     (su?'':'<p style="text-align:center;margin:12px 0 0"><button type="button" class="lnk" style="background:none;border:0;cursor:pointer;font:inherit;color:var(--acc-t);font-weight:600" data-a="forgot">نسيت كلمة السر؟</button></p>')+
+     '</form></div></div>';
+  return h;
+}
+function fld(l,id,v,ex){return '<div class="fld"><label for="'+id+'">'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" '+(ex||'')+'></div>'}
+function noTenantView(){
+  return '<div class="center"><div class="box"><div class="logo"><i></i>Tidy</div><h1>مفيش محل على الحساب ده</h1><p class="lead">الحساب <b dir="ltr">'+esc(S.user.email)+'</b> مش مربوط بمحل. لو سجلت دلوقتي وحصلت مشكلة، كلمنا وهنظبطها.</p>'+(S.msg?'<div class="err">'+esc(S.msg)+'</div>':'')+
+   '<div class="row2"><a class="btn g" target="_blank" rel="noopener" href="'+esc(wa('أهلاً، سجلت في Tidy بالإيميل '+S.user.email+' ومفيش محل ظاهر على حسابي.'))+'">كلم الدعم على واتساب</a><button class="btn" data-a="logout">خروج</button></div></div></div>';
+}
+function tabBtn(id,l,off){return '<button class="tab'+(S.tab===id?' on':'')+'"'+(off?' disabled style="opacity:.5"':'')+' data-a="tab" data-v="'+id+'">'+l+'</button>'}
+function mainView(){
+  var t=S.tenant,sg=stage(t),use=canUse(sg);
+  var tab=use||sg.k==='grace'?S.tab:'bill';
+  var h='<div class="w"><div class="bar"><div class="logo"><i></i>Tidy</div><span class="who">'+esc(t.name)+'</span><span class="sp"></span><span class="chip st-'+(sg.k==='locked'||sg.k==='suspended'||sg.k==='cancelled'?'suspended':sg.k==='grace'?'trial':t.status==='active'?'active':'trial')+'">'+esc(statusLabel(sg,t))+'</span><button class="btn s" data-a="logout">خروج</button></div>';
+  h+=banner(sg,t);
+  var lock=!(use||sg.k==='grace');
+  h+='<div class="tabs">'+tabBtn('home','الرئيسية',lock)+tabBtn('guide','دليل التشغيل',lock)+tabBtn('bill','الاشتراك والدفع')+'</div>';
+  if(S.msg)h+='<div class="ban bad">'+esc(S.msg)+'</div>';
+  S.tab=tab;
+  h+=(tab==='home'?homeView(t,sg):tab==='guide'?guideView(t):billView(t,sg));
+  return h+'</div>';
+}
+function statusLabel(sg,t){
+  if(sg.k==='trial')return 'تجربة · باقي '+sg.left+' يوم';
+  if(sg.k==='active')return 'اشتراك نشط';
+  if(sg.k==='grace')return 'مهلة '+sg.left+' يوم';
+  if(sg.k==='suspended')return 'موقوف';
+  if(sg.k==='cancelled')return 'ملغي';
+  return 'منتهي';
+}
+function banner(sg,t){
+  var pend=S.reqs.some(function(r){return r.status==='pending'});
+  var h='';
+  if(S.user&&!S.user.emailVerified)h+='<div class="ban">أكّد إيميلك علشان نقدر نرجّعلك كلمة السر لو نسيتها. <button class="btn s" data-a="verify">ابعت رابط التأكيد</button></div>';
+  if(pend)h+='<div class="ban ok">طلب الدفع بتاعك وصلنا وبنراجعه. الاشتراك هيتفعل أول ما نتأكد من التحويل.</div>';
+  if(sg.k==='trial'&&sg.left<=3)h+='<div class="ban">تجربتك بتخلص بعد '+sg.left+' يوم. ادفع من تاب "الاشتراك والدفع" علشان الخدمة ماتقفش.</div>';
+  if(sg.k==='grace')h+='<div class="ban bad">'+(sg.was==='trial'?'التجربة خلصت':'الاشتراك خلص')+'. عندك مهلة '+sg.left+' يوم للقراءة بس، وبعدها الحساب بيتقفل. بياناتك محفوظة. ادفع علشان ترجع طبيعي.</div>';
+  if(sg.k==='locked')h+='<div class="ban bad">الحساب مقفول لأن '+(sg.was==='trial'?'التجربة':'الاشتراك')+' خلص. بياناتك محفوظة ورجوعها بعد الدفع على طول.</div>';
+  if(sg.k==='suspended')h+='<div class="ban bad">الحساب موقوف. كلم الدعم على واتساب '+SUPPORT_SHOW+'.</div>';
+  if(sg.k==='cancelled')h+='<div class="ban bad">الاشتراك ملغي. تقدر تكلم الدعم لإعادة التفعيل.</div>';
+  return h;
+}
+function homeView(t,sg){
+  var P=PLANS[t.plan]||PLANS.Starter;
+  var h='';
+  if(sg.k==='trial'){
+    var used=Math.min(TRIAL,Math.max(0,TRIAL-sg.left)),pct=Math.round(used/TRIAL*100);
+    h+='<div class="sec"><h2>تجربتك المجانية</h2><div class="big">باقي '+sg.left+' يوم</div><div class="bar2" role="progressbar" aria-valuenow="'+used+'" aria-valuemin="0" aria-valuemax="'+TRIAL+'"><i style="width:'+pct+'%"></i></div><small class="muted">بدأت '+fdate(ms(t.trialStart))+' وبتخلص '+fdate(sg.end)+'. من غير أي مبلغ دلوقتي.</small></div>';
+  }else if(sg.k==='active'){
+    h+='<div class="sec"><h2>اشتراكك</h2><div class="big">نشط</div><small class="muted">'+(sg.end?'التجديد '+fdate(sg.end)+' (باقي '+sg.left+' يوم)':'')+'</small></div>';
+  }
+  h+='<div class="sec"><h2>باقتك: '+esc(t.plan)+'</h2><small class="muted">'+esc(P.lim)+' · '+P.p+' ج/شهر</small><ul class="feat">'+MODS.map(function(m){return '<li class="'+(P.mods[m[0]]?'':'off')+'">'+esc(m[1])+(P.mods[m[0]]?'':' <small>(في باقة أعلى)</small>')+'</li>'}).join('')+'</ul></div>';
+  h+='<div class="sec"><h2>وحدات التشغيل</h2><div class="ban" style="margin:0 0 12px">بنفتح الوحدات على حسابك واحدة واحدة خلال فترة التجربة، وهتظهر هنا أوتوماتيك. اللي في باقتك مظلل، واللي بره باقتك باهت.</div><div class="mods">'+MODS.map(function(m){var on=P.mods[m[0]];return '<div class="mod'+(on?'':' lock')+'"><b>'+esc(m[1])+'</b><small class="muted">'+esc(m[2])+'</small><span class="chip" style="align-self:flex-start">'+(on?'قريبًا على حسابك':'باقة أعلى')+'</span></div>'}).join('')+'</div></div>';
+  var ck=[['dev','جهّز جهاز المحل (تابلت أو موبايل) وثبّت التطبيق'],['team','اكتب لنا عدد فروعك وموظفينك علشان نجهزهم معاك'],['read','اقرا دليل التشغيل']];
+  h+='<div class="sec"><h2>خطوات البداية</h2>'+ck.map(function(c){var d=S.state&&S.state[c[0]];return '<label class="ck'+(d?' done':'')+'"><input type="checkbox" data-a="ck" data-v="'+c[0]+'"'+(d?' checked':'')+'><span>'+esc(c[1])+'</span></label>'}).join('')+
+   '<div class="row2"><a class="btn g s" target="_blank" rel="noopener" href="'+esc(wa('أهلاً، أنا '+(t.ownerName||'')+' صاحب "'+t.name+'" وبدأت تجربة Tidy. عندي __ فروع و__ موظف.'))+'">ابعت بيانات محلك على واتساب</a></div></div>';
+  return h;
+}
+function guideView(t){
+  return '<div class="sec"><h2>تجهيز الجهاز في المحل</h2><ol class="steps">'+
+   '<li><div><b>اختار الجهاز.</b><br><small class="muted">أي تابلت أو موبايل أندرويد/آيفون بإنترنت. مفيش جهاز مخصوص ولا بنبيع أجهزة.</small></div></li>'+
+   '<li><div><b>افتح رابط Tidy.</b><br><small class="muted">من المتصفح (Chrome أو Safari) على نفس الرابط ده وادخل بحسابك.</small></div></li>'+
+   '<li><div><b>ثبّته كتطبيق.</b><br><small class="muted">أندرويد: قايمة المتصفح ← "تثبيت التطبيق". آيفون: زر المشاركة ← "إضافة إلى الشاشة الرئيسية".</small></div></li>'+
+   '<li><div><b>خلّيه ثابت عند الباب.</b><br><small class="muted">الموظفين بيسجلوا حضورهم بمسح QR من الجهاز ده أو من موبايلاتهم.</small></div></li>'+
+   '<li><div><b>أضف فروعك وموظفينك.</b><br><small class="muted">بتبقى متاحة من وحدة الحضور أول ما تتفتح على حسابك. أو ابعتلنا القايمة ونضيفها معاك.</small></div></li></ol></div>'+
+   '<div class="sec"><h2>نصائح</h2><ul class="feat"><li>استخدم شاحن ثابت للجهاز لو هيفضل شغال طول اليوم.</li><li>ادخل بحساب المالك على موبايلك للمتابعة من أي مكان.</li><li>غيّر كلمة السر لو شاركتها مع حد.</li></ul></div>';
+}
+function billView(t,sg){
+  var h='<div class="sec"><h2>اشتراكك</h2><dl class="kv"><dt>المحل</dt><dd>'+esc(t.name)+'</dd><dt>الباقة</dt><dd>'+esc(t.plan)+' · '+(PLANS[t.plan]||{p:'?'}).p+' ج/شهر</dd><dt>الحالة</dt><dd>'+esc(statusLabel(sg,t))+'</dd>'+
+    (t.status==='trial'?'<dt>نهاية التجربة</dt><dd>'+fdate(tEnd(t))+'</dd>':(t.nextBilling?'<dt>موعد التجديد</dt><dd>'+fdate(ms(t.nextBilling))+'</dd>':''))+
+    (t.paidTotal?'<dt>إجمالي المدفوع</dt><dd>'+Number(t.paidTotal).toLocaleString('en')+' ج</dd>':'')+'</dl></div>';
+  if(sg.k==='suspended'||sg.k==='cancelled')return h;
+  var pend=S.reqs.some(function(r){return r.status==='pending'});
+  var plan=S.payPlan||t.plan,mo=S.payMo||1,amt=(PLANS[plan]||PLANS.Starter).p*mo;
+  h+='<div class="sec"><h2>الدفع</h2><ol class="steps">'+
+   '<li><div><b>حوّل المبلغ على إنستاباي.</b><br>'+(PAY_ADDR?'<span class="cred" style="display:inline-block;margin:6px 0">'+esc(PAY_ADDR)+'</span>':'<small class="muted">اطلب عنوان الدفع من الدعم على واتساب.</small> <a class="btn s g" target="_blank" rel="noopener" href="'+esc(wa('أهلاً، عايز عنوان إنستاباي لدفع اشتراك "'+t.name+'" (باقة '+plan+').'))+'">اطلب العنوان</a>')+'</div></li>'+
+   '<li><div><b>سجّل بيانات التحويل هنا.</b><br><small class="muted">رقم العملية أو اسم المحوّل.</small></div></li>'+
+   '<li><div><b>إحنا بنراجع ونفعّل.</b><br><small class="muted">عادةً في نفس اليوم. هتلاقي الحالة اتغيرت هنا.</small></div></li></ol>'+
+   '<form id="pf" novalidate><div class="two"><div class="fld"><label for="p_plan">الباقة</label><select id="p_plan" data-a="payplan">'+Object.keys(PLANS).map(function(p){return '<option value="'+p+'"'+(p===plan?' selected':'')+'>'+p+' — '+PLANS[p].p+' ج</option>'}).join('')+'</select></div>'+
+   '<div class="fld"><label for="p_mo">عدد الشهور</label><select id="p_mo" data-a="paymo">'+[1,2,3,6,12].map(function(m){return '<option'+(m===mo?' selected':'')+'>'+m+'</option>'}).join('')+'</select></div></div>'+
+   '<div class="ban" style="margin:12px 0 0">المبلغ المطلوب: <b>'+amt.toLocaleString('en')+' ج</b></div>'+
+   '<div class="fld"><label for="p_m">طريقة الدفع</label><select id="p_m">'+METHODS.map(function(m){return '<option>'+esc(m)+'</option>'}).join('')+'</select></div>'+
+   '<div class="fld"><label for="p_ref">رقم العملية / اسم المحوّل *</label><input id="p_ref" maxlength="120" required></div>'+
+   '<div class="err" id="perr" role="alert"></div><button class="btn dark" type="submit"'+(S.busy?' disabled':'')+'>'+(pend?'ابعت طلب دفع تاني':'أكدت التحويل')+'</button></form></div>';
+  if(S.reqs.length)h+='<div class="sec"><h2>طلبات الدفع</h2><div class="list">'+S.reqs.map(function(r){return '<div class="card"><div class="top"><h3>'+Number(r.amount).toLocaleString('en')+' ج · '+esc(r.months)+' شهر</h3><span class="chip st-'+(r.status==='confirmed'?'active':r.status==='rejected'?'suspended':'trial')+'">'+esc(RS[r.status]||r.status)+'</span></div><div class="meta"><span>'+esc(r.plan)+'</span><span>'+esc(r.method)+'</span><span dir="ltr">'+esc(r.ref)+'</span><span>'+fdate(ms(r.createdAt))+'</span></div></div>'}).join('')+'</div></div>';
+  return h;
+}
+
+/* ---------- أفعال ---------- */
+function setErr(m,id){var e=document.getElementById(id||'aerr');if(e)e.textContent=m||'';S.msg=''}
+function val(id){var e=document.getElementById(id);return e?e.value:''}
+function arabicAuthErr(c){
+  return c==='auth/email-already-in-use'?'الإيميل ده مسجل قبل كده. جرّب "دخول".':
+   c==='auth/invalid-email'?'الإيميل غير صحيح.':c==='auth/weak-password'?'كلمة السر ضعيفة (8 حروف على الأقل).':
+   (c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found'||c==='auth/invalid-login-credentials')?'الإيميل أو كلمة السر غلط.':
+   c==='auth/too-many-requests'?'محاولات كتير. استنى شوية وجرّب تاني.':c==='auth/network-request-failed'?'مفيش إنترنت.':
+   c==='auth/operation-not-allowed'?'تسجيل الإيميل مقفول في Firebase Auth.':'حصل خطأ ('+c+').';
+}
+function doLogin(){
+  var em=val('a_em').trim().toLowerCase(),pw=val('a_pw');
+  if(!/^\S+@\S+\.\S+$/.test(em))return setErr('اكتب إيميل صحيح.');
+  if(!pw)return setErr('اكتب كلمة السر.');
+  if(S.busy)return;S.busy=true;setErr('');auth.signInWithEmailAndPassword(em,pw).then(function(){S.busy=false}).catch(function(e){S.busy=false;setErr(arabicAuthErr(e.code))});
+}
+function doSignup(){
+  var shop=val('s_shop').trim(),name=val('s_name').trim(),phone=normPhone(val('s_phone')),em=val('a_em').trim().toLowerCase(),pw=val('a_pw'),plan=val('s_plan'),biz=val('s_biz');
+  var tos=document.getElementById('s_tos');
+  if(shop.length<2)return setErr('اكتب اسم المحل.');
+  if(name.length<2)return setErr('اكتب اسمك.');
+  if(!validPhone(phone))return setErr('رقم الموبايل لازم يكون مصري (01xxxxxxxxx).');
+  if(!/^\S+@\S+\.\S+$/.test(em))return setErr('اكتب إيميل صحيح.');
+  if(pw.length<8)return setErr('كلمة السر لازم 8 حروف على الأقل.');
+  if(!PLANS[plan])return setErr('اختار الباقة.');
+  if(!tos||!tos.checked)return setErr('لازم توافق على الشروط والأحكام.');
+  if(S.busy)return;
+  S.busy=true;S.signing=true;S.plan=plan;setErr('');
+  var uid,TS=fb.firestore.FieldValue.serverTimestamp();
+  auth.createUserWithEmailAndPassword(em,pw).then(function(cr){
+    uid=cr.user.uid;
+    var b=db.batch();
+    b.set(db.doc('phones/'+phone),{tid:uid,createdAt:TS});
+    b.set(db.doc('tenants/'+uid),{name:shop,plan:plan,status:'trial',ownerName:name,ownerEmail:em,ownerUid:uid,phone:phone,phoneKey:phone,bizType:biz,notes:'',trialStart:TS,nextBilling:null,paidTotal:0,createdAt:TS,self:true});
+    b.set(db.doc('tenants/'+uid+'/members/'+uid),{role:'owner',email:em,createdAt:TS});
+    b.set(db.doc('userTenants/'+uid),{tid:uid,role:'owner',email:em});
+    return b.commit();
+  }).then(function(){
+    S.busy=false;S.signing=false;S.tab='home';
+    try{auth.currentUser.sendEmailVerification()}catch(e){}
+    S.ready=false;render();loadTenant(auth.currentUser);
+  }).catch(function(e){
+    var c=e&&e.code||'',cu=auth.currentUser;
+    var done=function(){S.busy=false;S.signing=false;S.ready=true;S.user=null;setErr(S.msg);S.msg=''};
+    S.msg=uid&&(c==='permission-denied'||/permission/i.test(e&&e.message||''))?'رقم الموبايل ده استخدم تجربة مجانية قبل كده. كلم الدعم على واتساب '+SUPPORT_SHOW+' ونفعّل لك.':(uid?'حصل خطأ ('+(c||e.message)+'). حاول تاني.':arabicAuthErr(c));
+    if(uid&&cu){cu.delete().catch(function(){return auth.signOut()}).then(done)}else done();
+  });
+}
+function doForgot(){
+  var em=val('a_em').trim().toLowerCase();
+  if(!/^\S+@\S+\.\S+$/.test(em))return setErr('اكتب إيميلك فوق وبعدين اضغط "نسيت كلمة السر".');
+  auth.sendPasswordResetEmail(em).then(function(){toast('لو الإيميل مسجل هيوصله رابط إعادة كلمة السر.')}).catch(function(e){setErr(arabicAuthErr(e.code))});
+}
+function doPay(){
+  var t=S.tenant,plan=val('p_plan'),mo=parseInt(val('p_mo'),10)||1,ref=val('p_ref').trim(),m=val('p_m');
+  if(ref.length<3)return setErr('اكتب رقم العملية أو اسم المحوّل.','perr');
+  if(S.busy)return;
+  S.busy=true;setErr('','perr');
+  db.collection('payReqs').add({tid:t.id,plan:plan,amount:PLANS[plan].p*mo,months:mo,method:m,ref:ref,status:'pending',createdAt:fb.firestore.FieldValue.serverTimestamp(),by:S.user.email}).then(function(){S.busy=false;S.payMo=1;S.payPlan=null;toast('وصلنا طلبك. هنراجع التحويل ونفعّل.');render()}).catch(function(e){S.busy=false;setErr('مقدرناش نبعت الطلب ('+(e.code||e.message)+'). كلم الدعم.','perr')});
+}
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-a]');if(!b)return;
+  var a=b.dataset.a,v=b.dataset.v;
+  if(a==='mode'){S.mode=v;S.msg='';render()}
+  else if(a==='tab'){S.tab=v;render()}
+  else if(a==='logout'){auth.signOut()}
+  else if(a==='forgot'){doForgot()}
+  else if(a==='verify'){auth.currentUser&&auth.currentUser.sendEmailVerification().then(function(){toast('اتبعت رابط التأكيد على إيميلك.')}).catch(function(){toast('حاول بعد شوية.')})}
+});
+document.addEventListener('change',function(e){
+  var b=e.target.closest('[data-a]');if(!b)return;
+  var a=b.dataset.a;
+  if(a==='ck'){var o={};o[b.dataset.v]=b.checked;db.doc('tenants/'+S.tid+'/state/onboarding').set(o,{merge:true}).catch(function(){toast('مقدرناش نحفظ')})}
+  else if(a==='payplan'||a==='paymo'){S.payPlan=val('p_plan');S.payMo=parseInt(val('p_mo'),10)||1;var r=val('p_ref'),m=val('p_m');S.ready=true;S.tab='bill';$app.innerHTML=mainView();var re=document.getElementById('p_ref'),me=document.getElementById('p_m');if(re)re.value=r;if(me)me.value=m}
+});
+document.addEventListener('submit',function(e){
+  e.preventDefault();
+  if(e.target.id==='af'){S.mode==='signup'?doSignup():doLogin()}
+  else if(e.target.id==='pf'){doPay()}
+});
+// الباقة من رابط الموقع ?plan=Pro يفتح التسجيل
+try{var q=new URLSearchParams(location.search),pl=q.get('plan');if(pl&&PLANS[pl])S.plan=pl;if(q.get('signup')==='1'||pl)S.mode='signup'}catch(e){}
+})();
+</script>
+</body>
+</html>

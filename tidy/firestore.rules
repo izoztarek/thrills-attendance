@@ -18,25 +18,97 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // العميل (المحل): مالك المنصة يقرا ويكتب كله، وأعضاء المحل يقروا بياناته الأساسية بس (الحالة والباقة)
+    // مهلة بعد نهاية التجربة/الاشتراك (أيام) بتتقفل بعدها الكتابة في بيانات العميل. بتتستخدم في وحدات المرحلة 3.
+    function ms(v) { return v is timestamp ? v.toMillis() : v; }
+    function tenantOk(tid) {
+      let t = get(/databases/$(database)/documents/tenants/$(tid)).data;
+      let nowMs = request.time.toMillis();
+      let grace = 3 * 86400000;
+      return t.status == 'active'
+        ? (t.nextBilling == null || nowMs < ms(t.nextBilling) + grace)
+        : (t.status == 'trial' && nowMs < (('trialEnds' in t && t.trialEnds != null) ? ms(t.trialEnds) : ms(t.trialStart) + 14 * 86400000) + grace);
+    }
+
+    // تسجيل ذاتي: المحل بيتنشأ بـ uid صاحبه كـ id (يعني محل واحد لكل حساب)، حالة تجريبي، باقة من القايمة، وبداية التجربة = وقت السيرفر.
+    // نهاية التجربة بتتحسب = trialStart + 14 يوم (مش بتتخزن من العميل). ومحدش يغير حالته/باقته بعد كده (الكتابة لمالك المنصة بس).
+    function selfTenant(tid) {
+      let d = request.resource.data;
+      return signedIn() && request.auth.uid == tid
+        && d.keys().hasOnly(['name','plan','status','ownerName','ownerEmail','ownerUid','phone','phoneKey','bizType','notes','trialStart','nextBilling','paidTotal','createdAt','self'])
+        && d.status == 'trial' && d.self == true
+        && d.plan in ['Starter','Pro','Business']
+        && d.ownerUid == tid
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 80
+        && d.ownerName is string && d.ownerName.size() <= 80
+        && d.ownerEmail == request.auth.token.email
+        && d.phone is string && d.phone.size() >= 10 && d.phone.size() <= 14
+        && d.phoneKey is string && d.phoneKey.matches('^01[0125][0-9]{8}$')
+        && (!('bizType' in d) || (d.bizType is string && d.bizType.size() <= 40))
+        && d.notes == ''
+        && d.trialStart == request.time && d.createdAt == request.time
+        && d.nextBilling == null && d.paidTotal == 0
+        && existsAfter(/databases/$(database)/documents/phones/$(d.phoneKey))
+        && getAfter(/databases/$(database)/documents/phones/$(d.phoneKey)).data.tid == tid
+        && existsAfter(/databases/$(database)/documents/tenants/$(tid)/members/$(tid))
+        && existsAfter(/databases/$(database)/documents/userTenants/$(tid));
+    }
+
+    // العميل (المحل): مالك المنصة يقرا ويكتب كله، وأعضاء المحل يقروا بس
     match /tenants/{tid} {
       allow read: if isPlatform() || isMember(tid);
-      allow write: if isPlatform();
+      allow create: if isPlatform() || selfTenant(tid);
+      allow update, delete: if isPlatform();
 
       match /members/{uid} {
         allow read: if isPlatform() || (signedIn() && request.auth.uid == uid);
+        allow create: if isPlatform() || (signedIn() && request.auth.uid == tid && uid == tid
+          && request.resource.data.keys().hasOnly(['role','email','createdAt'])
+          && request.resource.data.role == 'owner' && request.resource.data.createdAt == request.time);
+        allow update, delete: if isPlatform();
+      }
+      // سجل الدفعات المؤكدة: لمالك المنصة يكتب، والمحل يقرا
+      match /payments/{id} {
+        allow read: if isPlatform() || isMember(tid);
         allow write: if isPlatform();
       }
-      // سجل الدفعات اليدوية: لمالك المنصة بس
-      match /payments/{id} {
-        allow read, write: if isPlatform();
+      // حالة بسيطة للمحل (خطوات البداية مثلًا)
+      match /state/{doc} {
+        allow read: if isPlatform() || isMember(tid);
+        allow write: if isMember(tid) && request.resource.data.keys().size() <= 20;
       }
     }
 
-    // أي مستخدم يعرف هو تابع لأنهي محل
+    // أي مستخدم يعرف هو تابع لأنهي محل (التسجيل الذاتي: محل بنفس uid صاحبه، دور owner)
     match /userTenants/{uid} {
       allow read: if isPlatform() || (signedIn() && request.auth.uid == uid);
-      allow write: if isPlatform();
+      allow create: if isPlatform() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['tid','role','email'])
+        && request.resource.data.tid == uid && request.resource.data.role == 'owner');
+      allow update, delete: if isPlatform();
+    }
+
+    // تجربة مجانية واحدة لكل رقم موبايل: المستند بيتنشأ مرة واحدة ومفيش قراءة ولا تعديل (غير لمالك المنصة)
+    match /phones/{key} {
+      allow create: if signedIn() && key.matches('^01[0125][0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['tid','createdAt'])
+        && request.resource.data.tid == request.auth.uid && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if isPlatform();
+    }
+
+    // طلبات تأكيد الدفع (العميل بيقول حوّلت): المحل ينشئ طلب pending، ومالك المنصة بس يأكد/يرفض
+    match /payReqs/{id} {
+      allow create: if signedIn() && isMember(request.resource.data.tid)
+        && request.resource.data.keys().hasOnly(['tid','plan','amount','months','method','ref','status','createdAt','by'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.plan in ['Starter','Pro','Business']
+        && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 100000
+        && request.resource.data.months is int && request.resource.data.months >= 1 && request.resource.data.months <= 12
+        && request.resource.data.method in ['InstaPay','نقدي','تحويل بنكي','أخرى']
+        && request.resource.data.ref is string && request.resource.data.ref.size() <= 120
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.by == request.auth.token.email;
+      allow read: if isPlatform() || (signedIn() && isMember(resource.data.tid));
+      allow update, delete: if isPlatform();
     }
 
     // طلبات موقع Tidy: أي زائر يضيف طلب بشكل محدد بس، ومالك المنصة يقرا ويعدّل ويمسح

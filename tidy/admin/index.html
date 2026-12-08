@@ -102,7 +102,7 @@ var PLANS={Starter:{p:299,d:'فرع واحد، لحد 10 موظفين'},Pro:{p:5
 var TRIAL_DAYS=14;
 // رابط تطبيق العملاء (متعدد العملاء). لسه ما اتنشرش، فبنحذّر في رسالة التسليم لحد ما يتفعّل.
 var APP_URL='https://izoztarek.github.io/thrills-attendance/tidy/app/';
-var APP_LIVE=false;
+var APP_LIVE=true;
 var ST={trial:'تجريبي',active:'نشط',overdue:'متأخر',suspended:'موقوف',cancelled:'ملغي'};
 var LST={new:'جديد',contacted:'تم التواصل',trial:'في التجربة',paid:'مدفوع',lost:'ضاع'};
 var METHODS=['InstaPay','نقدي','تحويل بنكي','كارت أونلاين','أخرى'];
@@ -110,7 +110,7 @@ var METHODS=['InstaPay','نقدي','تحويل بنكي','كارت أونلاي�
 var fb=window.firebase,cfg=window.TIDY_FIREBASE;
 fb.initializeApp(cfg);
 var auth=fb.auth(),db=fb.firestore();
-var S={user:null,isAdmin:null,tab:'home',tenants:[],leads:[],lf:'all',tf:'all',modal:null,subs:[]};
+var S={user:null,isAdmin:null,tab:'home',tenants:[],leads:[],reqs:[],lf:'all',tf:'all',modal:null,subs:[]};
 var $app=document.getElementById('app');
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -119,6 +119,7 @@ function dl(ms){return ms?Math.ceil((ms-now())/DAY):null}
 function fdate(ms){if(!ms)return '—';var d=new Date(ms);return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
 function toMs(v){if(!v)return null;var t=new Date(v+'T23:59:59').getTime();return isNaN(t)?null:t}
 function tsMs(t){return t&&t.toMillis?t.toMillis():(typeof t==='number'?t:0)}
+function tEnd(t){return t.trialEnds?tsMs(t.trialEnds):(t.trialStart?tsMs(t.trialStart)+TRIAL_DAYS*DAY:0)}
 function wa(phone,text){var d=String(phone||'').replace(/\D/g,'');if(d.indexOf('0020')===0)d=d.slice(2);else if(d.charAt(0)==='0')d='2'+d;else if(d.length===10&&d.charAt(0)==='1')d='20'+d;return 'https://wa.me/'+d+(text?'?text='+encodeURIComponent(text):'')}
 function slug(name){var b=String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,18);var r=Math.random().toString(36).slice(2,8);return (b.length>=2?b+'-':'t-')+r}
 function genPass(){var c='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint32Array(12),o='';(window.crypto||window.msCrypto).getRandomValues(a);for(var i=0;i<12;i++)o+=c.charAt(a[i]%c.length);return o}
@@ -140,6 +141,9 @@ function listen(){
   S.subs.push(db.collection('tenants').onSnapshot(function(q){
     S.tenants=q.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return tsMs(b.createdAt)-tsMs(a.createdAt)});render();
   },function(){}));
+  S.subs.push(db.collection('payReqs').onSnapshot(function(q){
+    S.reqs=q.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return tsMs(b.createdAt)-tsMs(a.createdAt)});render();
+  },function(){}));
   S.subs.push(db.collection('leads').onSnapshot(function(q){
     S.leads=q.docs.map(function(d){var x=d.data();x.id=d.id;return x}).sort(function(a,b){return tsMs(b.createdAt)-tsMs(a.createdAt)});render();
   },function(){}));
@@ -151,10 +155,11 @@ function counts(){
   S.tenants.forEach(function(t){
     c[t.status]=(c[t.status]||0)+1;
     if(t.status==='active'||t.status==='overdue'){ if(t.status==='active')mrr+=(PLANS[t.plan]||{p:0}).p; var n=dl(t.nextBilling); if(n!==null&&n<=3)renew.push(t)}
-    if(t.status==='trial'){var d=dl(t.trialEnds); if(d!==null&&d<=3)ending.push(t)}
+    if(t.status==='trial'){var d=dl(tEnd(t)); if(d!==null&&d<=3)ending.push(t)}
   });
   var nl=S.leads.filter(function(l){return l.status==='new'}).length;
-  return{c:c,mrr:mrr,ending:ending,renew:renew,nl:nl};
+  var np=S.reqs.filter(function(r){return r.status==='pending'}).length;
+  return{c:c,mrr:mrr,ending:ending,renew:renew,nl:nl,np:np};
 }
 
 /* ---------- render ---------- */
@@ -191,9 +196,9 @@ function mainView(){
   var k=counts();
   var p='<div id="page">';
   p+='<div class="tabs">'+
-   tab('home','نظرة عامة')+tab('tenants','العملاء <b>'+S.tenants.length+'</b>')+tab('leads','الطلبات'+(k.nl?' <b>'+k.nl+'</b>':''))+
+   tab('home','نظرة عامة')+tab('tenants','العملاء <b>'+S.tenants.length+'</b>')+tab('leads','الطلبات'+(k.nl?' <b>'+k.nl+'</b>':''))+tab('pays','الدفعات'+(k.np?' <b>'+k.np+'</b>':''))+
    '<span class="sp"></span><button class="btn dark" data-a="newT">+ عميل جديد</button></div>';
-  if(S.tab==='home')p+=homeView(k);else if(S.tab==='tenants')p+=tenantsView();else p+=leadsView();
+  if(S.tab==='home')p+=homeView(k);else if(S.tab==='tenants')p+=tenantsView();else if(S.tab==='pays')p+=paysView();else p+=leadsView();
   p+='</div>';
   return '<div class="w"><div class="bar"><div class="logo"><i></i>Tidy</div><span class="who">إدارة الشركة · '+esc(S.user.email)+'</span><span class="sp"></span><button class="btn s" data-a="logout">خروج</button></div>'+p+'</div>';
 }
@@ -203,12 +208,24 @@ function homeView(k){
   var h='<div class="grid">'+
    stat('c1','عملاء نشطين',k.c.active)+stat('c2','في التجربة',k.c.trial)+stat('c3','إيراد شهري (MRR)',k.mrr.toLocaleString('en')+' ج')+stat('c4','طلبات جديدة',k.nl)+'</div>';
   var todo=[];
-  k.ending.forEach(function(t){var d=dl(t.trialEnds);todo.push(tcard(t,d<0?'التجربة انتهت من '+(-d)+' يوم':(d===0?'التجربة بتخلص النهارده':'التجربة بتخلص بعد '+d+' يوم')))});
+  S.reqs.filter(function(r){return r.status==='pending'}).forEach(function(r){todo.push(rcard(r))});
+  k.ending.forEach(function(t){var d=dl(tEnd(t));todo.push(tcard(t,d<0?'التجربة انتهت من '+(-d)+' يوم':(d===0?'التجربة بتخلص النهارده':'التجربة بتخلص بعد '+d+' يوم')))});
   k.renew.forEach(function(t){var d=dl(t.nextBilling);todo.push(tcard(t,d<0?'التجديد متأخر '+(-d)+' يوم':'التجديد بعد '+d+' يوم'))});
   S.leads.filter(function(l){return l.status==='new'}).slice(0,5).forEach(function(l){todo.push(lcard(l))});
   h+='<div class="sec"><h2>محتاج متابعة</h2>'+(todo.length?'<div class="list">'+todo.join('')+'</div>':'<div class="empty">مفيش حاجة مستعجلة دلوقتي.</div>')+'</div>';
   if(!S.tenants.length&&!S.leads.length)h+='<div class="note">لسه مفيش عملاء ولا طلبات. اضغط "+ عميل جديد" لتجربة الدورة كاملة.</div>';
   return h;
+}
+function tname(id){var t=byId(id);return t?t.name:id}
+function paysView(){
+  var l=S.reqs;
+  return l.length?'<div class="list">'+l.map(rcard).join('')+'</div>':'<div class="empty">مفيش طلبات دفع لسه. لما عميل يضغط "أكدت التحويل" هتظهر هنا.</div>';
+}
+function rcard(r){
+  var t=byId(r.tid),pend=r.status==='pending';
+  return '<div class="card"><div class="top"><h3>'+esc(tname(r.tid))+'</h3><span class="chip">'+esc(r.plan)+'</span><span class="chip st-'+(r.status==='confirmed'?'active':r.status==='rejected'?'suspended':'new')+'">'+esc(pend?'محتاج تأكيد':r.status==='confirmed'?'اتأكد':'مرفوض')+'</span></div>'+
+   '<div class="meta"><span><b>'+Number(r.amount).toLocaleString('en')+' ج</b> · '+esc(r.months)+' شهر</span><span>'+esc(r.method)+'</span><span dir="ltr">'+esc(r.ref)+'</span><span>'+esc(fdate(tsMs(r.createdAt)))+'</span>'+(t&&t.phone?'<span dir="ltr">'+esc(t.phone)+'</span>':'')+'</div>'+
+   (pend?'<div class="acts"><button class="btn s g" data-a="rok" data-id="'+esc(r.id)+'">تأكيد وتفعيل</button><button class="btn s r" data-a="rno" data-id="'+esc(r.id)+'">رفض</button>'+(t?'<a class="btn s" target="_blank" rel="noopener" href="'+esc(wa(t.phone,'أهلاً '+(t.ownerName||'')+' 👋 بخصوص طلب دفع اشتراك "'+t.name+'" بمبلغ '+r.amount+' ج.'))+'">واتساب</a>':'')+'</div>':'')+'</div>';
 }
 function stat(c,l,v){return '<div class="stat '+c+'"><small>'+l+'</small><strong>'+v+'</strong></div>'}
 
@@ -220,8 +237,8 @@ function tenantsView(){
   return h;
 }
 function tcard(t,flag){
-  var d=t.status==='trial'?dl(t.trialEnds):dl(t.nextBilling);
-  var when=t.status==='trial'?('التجربة تنتهي '+fdate(t.trialEnds)+(d!==null?' ('+(d<0?'انتهت':'باقي '+d+' يوم')+')':'')):(t.nextBilling?('التجديد '+fdate(t.nextBilling)+(d!==null?' ('+(d<0?'متأخر '+(-d)+' يوم':'باقي '+d+' يوم')+')':'')):'');
+  var d=t.status==='trial'?dl(tEnd(t)):dl(t.nextBilling);
+  var when=t.status==='trial'?('التجربة تنتهي '+fdate(tEnd(t))+(d!==null?' ('+(d<0?'انتهت':'باقي '+d+' يوم')+')':'')):(t.nextBilling?('التجديد '+fdate(t.nextBilling)+(d!==null?' ('+(d<0?'متأخر '+(-d)+' يوم':'باقي '+d+' يوم')+')':'')):'');
   return '<div class="card" data-t="'+esc(t.id)+'"><div class="top"><h3>'+esc(t.name)+'</h3><span class="chip">'+esc(t.plan||'-')+'</span><span class="chip st-'+esc(t.status)+'">'+esc(ST[t.status]||t.status)+'</span></div>'+
    (flag?'<div class="note">'+esc(flag)+'</div>':'')+
    '<div class="meta"><span>'+esc(t.ownerName||'')+'</span><span dir="ltr">'+esc(t.phone||'')+'</span><span dir="ltr">'+esc(t.ownerEmail||'')+'</span><span>'+esc(when)+'</span>'+(t.paidTotal?'<span>مدفوع: '+Number(t.paidTotal).toLocaleString('en')+' ج</span>':'')+'</div>'+
@@ -233,7 +250,7 @@ function tcard(t,flag){
    '<button class="btn s" data-a="reset" data-id="'+esc(t.id)+'">رابط إعادة كلمة السر</button></div></div>';
 }
 function tenantMsg(t){
-  var d=t.status==='trial'?dl(t.trialEnds):dl(t.nextBilling);
+  var d=t.status==='trial'?dl(tEnd(t)):dl(t.nextBilling);
   if(t.status==='trial')return 'أهلاً '+(t.ownerName||'')+' 👋 معاك Tidy. تجربتك لـ "'+t.name+'" '+(d!==null&&d>=0?'بتخلص بعد '+d+' يوم':'انتهت')+'. تحب نفعّل الاشتراك؟ ممكن تدفع InstaPay وأنا أفعّله لك على طول.';
   if(t.status==='overdue'||(d!==null&&d<=3))return 'أهلاً '+(t.ownerName||'')+' 👋 اشتراك "'+t.name+'" في Tidy موعد تجديده '+fdate(t.nextBilling)+'. ابعتلي إيصال الدفع وأنا أجدده فورًا.';
   return 'أهلاً '+(t.ownerName||'')+' 👋 معاك فريق Tidy.';
@@ -294,7 +311,7 @@ function modalView(){
      '<div class="two">'+fld('اسم المالك','e_owner',t.ownerName,'')+fld('تليفون','e_phone',t.phone,'dir="ltr"')+'</div>'+
      '<div class="two"><div class="fld"><label for="e_plan">الباقة</label><select id="e_plan">'+planOpts(t.plan)+'</select></div>'+
      '<div class="fld"><label for="e_st">الحالة</label><select id="e_st">'+Object.keys(ST).map(function(s){return '<option value="'+s+'"'+(s===t.status?' selected':'')+'>'+ST[s]+'</option>'}).join('')+'</select></div></div>'+
-     '<div class="two"><div class="fld"><label for="e_tr">نهاية التجربة</label><input id="e_tr" type="date" value="'+(t.trialEnds?fdate(t.trialEnds):'')+'" dir="ltr"></div>'+
+     '<div class="two"><div class="fld"><label for="e_tr">نهاية التجربة</label><input id="e_tr" type="date" value="'+(t.trialEnds?fdate(tEnd(t)):'')+'" dir="ltr"></div>'+
      '<div class="fld"><label for="e_nb">موعد التجديد</label><input id="e_nb" type="date" value="'+(t.nextBilling?fdate(t.nextBilling):'')+'" dir="ltr"></div></div>'+
      '<div class="fld"><label for="e_notes">ملاحظات</label><textarea id="e_notes" maxlength="300">'+esc(t.notes||'')+'</textarea></div>'+
      '<div class="err" id="merr"></div><div class="row2"><button class="btn dark" type="submit">حفظ</button><button class="btn" type="button" data-a="mclose">إلغاء</button></div></form>');
@@ -370,6 +387,16 @@ function savePay(id,f){
   b.set(db.doc('tenants/'+id+'/payments/'+now()),{amount:amt,months:mo,method:f.m,note:f.n.trim(),at:now(),plan:t.plan,by:S.user.email});
   b.commit().then(function(){closeM();toast('اتسجلت الدفعة وتم التفعيل')}).catch(function(e){merr('فشل: '+(e&&e.message||e))});
 }
+function confirmReq(id){
+  var r=S.reqs.filter(function(x){return x.id===id})[0],t=r&&byId(r.tid);
+  if(!r||!t)return toast('العميل مش موجود');
+  var nb=Math.max(now(),tsMs(t.nextBilling)||0)+r.months*30*DAY,b=db.batch();
+  b.update(db.doc('tenants/'+t.id),{status:'active',plan:r.plan,nextBilling:nb,paidTotal:(t.paidTotal||0)+r.amount,lastPaymentAt:now()});
+  b.set(db.doc('tenants/'+t.id+'/payments/'+now()),{amount:r.amount,months:r.months,method:r.method,note:r.ref,at:now(),plan:r.plan,by:S.user.email,reqId:id});
+  b.update(db.doc('payReqs/'+id),{status:'confirmed',confirmedAt:now()});
+  b.commit().then(function(){toast('اتأكدت الدفعة واشتراك '+t.name+' اتفعّل')}).catch(function(e){toast('فشل: '+(e&&e.message||e))});
+}
+function rejectReq(id){db.doc('payReqs/'+id).update({status:'rejected'}).then(function(){toast('اترفض الطلب')}).catch(function(e){toast('فشل: '+(e&&e.message||e))})}
 function setSt(id,v){
   db.doc('tenants/'+id).update({status:v}).then(function(){toast(v==='suspended'?'اتوقف':'اتفعّل')}).catch(function(e){toast('فشل: '+(e&&e.message||e))});
 }
@@ -403,6 +430,8 @@ document.addEventListener('click',function(e){
   if(a==='editT'){openM({type:'edit',id:id});return}
   if(a==='pay'){openM({type:'pay',id:id});return}
   if(a==='setst'){setSt(id,el.dataset.v);return}
+  if(a==='rok'){confirmReq(id);return}
+  if(a==='rno'){rejectReq(id);return}
   if(a==='reset'){resetPw(id);return}
   if(a==='conv'){var l=lbyId(id);openM({type:'new',prefill:{name:l.shop||l.name,owner:l.name,phone:l.phone,email:l.email||'',plan:l.plan||'Starter',notes:(l.message||''),leadId:l.id}});return}
   if(a==='lst'){db.doc('leads/'+id).update({status:el.dataset.v}).catch(function(x){toast('فشل: '+(x&&x.message||x))});return}
