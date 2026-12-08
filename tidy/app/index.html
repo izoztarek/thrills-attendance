@@ -209,7 +209,12 @@ function homeView(t,sg){
     h+='<div class="sec"><h2>اشتراكك</h2><div class="big">نشط</div><small class="muted">'+(sg.end?'التجديد '+fdate(sg.end)+' (باقي '+sg.left+' يوم)':'')+'</small></div>';
   }
   h+='<div class="sec"><h2>باقتك: '+esc(t.plan)+'</h2><small class="muted">'+esc(P.lim)+' · '+P.p+' ج/شهر</small><ul class="feat">'+MODS.map(function(m){return '<li class="'+(P.mods[m[0]]?'':'off')+'">'+esc(m[1])+(P.mods[m[0]]?'':' <small>(في باقة أعلى)</small>')+'</li>'}).join('')+'</ul></div>';
-  h+='<div class="sec"><h2>وحدات التشغيل</h2><div class="ban" style="margin:0 0 12px">بنفتح الوحدات على حسابك واحدة واحدة خلال فترة التجربة، وهتظهر هنا أوتوماتيك. اللي في باقتك مظلل، واللي بره باقتك باهت.</div><div class="mods">'+MODS.map(function(m){var on=P.mods[m[0]];return '<div class="mod'+(on?'':' lock')+'"><b>'+esc(m[1])+'</b><small class="muted">'+esc(m[2])+'</small><span class="chip" style="align-self:flex-start">'+(on?'قريبًا على حسابك':'باقة أعلى')+'</span></div>'}).join('')+'</div></div>';
+  var runUrl=location.origin+location.pathname.replace(/app\/?(index\.html)?$/,'run/')+'?t='+encodeURIComponent(t.id);
+  h+='<div class="sec"><h2>تطبيق المحل</h2><small class="muted">الحضور والمرتبات والمخزون لمحلك. اللي في باقتك بس هو اللي بيتفتح.</small>'+
+   '<div class="row2" style="margin-top:12px"><a class="btn dark" href="'+esc(runUrl)+'#manager">لوحة المدير</a><a class="btn" href="'+esc(runUrl)+'">شاشة الموظفين (الكشك)</a></div>'+
+   '<div class="fld" style="margin-top:12px"><label for="runlink">رابط التابلت في المحل (الموظفين بيبصموا منه)</label><input id="runlink" readonly dir="ltr" value="'+esc(runUrl)+'"></div>'+
+   '<div class="row2"><button class="btn s" data-a="copyrun">نسخ الرابط</button></div></div>';
+  h+='<div class="sec"><h2>وحدات باقتك</h2><div class="mods">'+MODS.map(function(m){var on=P.mods[m[0]];return '<div class="mod'+(on?'':' lock')+'"><b>'+esc(m[1])+'</b><small class="muted">'+esc(m[2])+'</small><span class="chip" style="align-self:flex-start">'+(on?'مفتوح':'باقة أعلى')+'</span></div>'}).join('')+'</div></div>';
   var ck=[['dev','جهّز جهاز المحل (تابلت أو موبايل) وثبّت التطبيق'],['team','اكتب لنا عدد فروعك وموظفينك علشان نجهزهم معاك'],['read','اقرا دليل التشغيل']];
   h+='<div class="sec"><h2>خطوات البداية</h2>'+ck.map(function(c){var d=S.state&&S.state[c[0]];return '<label class="ck'+(d?' done':'')+'"><input type="checkbox" data-a="ck" data-v="'+c[0]+'"'+(d?' checked':'')+'><span>'+esc(c[1])+'</span></label>'}).join('')+
    '<div class="row2"><a class="btn g s" target="_blank" rel="noopener" href="'+esc(wa('أهلاً، أنا '+(t.ownerName||'')+' صاحب "'+t.name+'" وبدأت تجربة Tidy. عندي __ فروع و__ موظف.'))+'">ابعت بيانات محلك على واتساب</a></div></div>';
@@ -310,6 +315,7 @@ document.addEventListener('click',function(e){
   var a=b.dataset.a,v=b.dataset.v;
   if(a==='mode'){S.mode=v;S.msg='';render()}
   else if(a==='tab'){S.tab=v;render()}
+  else if(a==='copyrun'){var ri=document.getElementById('runlink');if(ri){ri.select();try{navigator.clipboard.writeText(ri.value)}catch(e){document.execCommand&&document.execCommand('copy')}toast('اتنسخ الرابط')}}
   else if(a==='logout'){auth.signOut()}
   else if(a==='forgot'){doForgot()}
   else if(a==='verify'){auth.currentUser&&auth.currentUser.sendEmailVerification().then(function(){toast('اتبعت رابط التأكيد على إيميلك.')}).catch(function(){toast('حاول بعد شوية.')})}
@@ -326,7 +332,7 @@ document.addEventListener('submit',function(e){
   else if(e.target.id==='pf'){doPay()}
 });
 // الباقة من رابط الموقع ?plan=Pro يفتح التسجيل
-try{var q=new URLSearchParams(location.search),pl=q.get('plan');if(pl&&PLANS[pl])S.plan=pl;if(q.get('signup')==='1'||pl)S.mode='signup'}catch(e){}
+try{var q=new URLSearchParams(location.search),pl=q.get('plan');if(pl&&PLANS[pl])S.plan=pl;if(q.get('signup')==='1'||pl)S.mode='signup';if(q.get('tab')==='bill')S.tab='bill'}catch(e){}
 })();
 </script>
 </body>

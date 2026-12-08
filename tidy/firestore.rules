@@ -65,6 +65,218 @@ service cloud.firestore {
         allow read: if isPlatform() || isMember(tid);
         allow write: if isMember(tid) && request.resource.data.keys().size() <= 20;
       }
+
+      // المحل شغال؟ (تجربة أو مدفوع، مع 3 أيام سماح بعد نهاية الفترة). بيتقفل الكتابة بعدها.
+      function open() {
+        return get(/databases/$(database)/documents/tenants/$(tid)).data.status == 'active'
+          ? (!(get(/databases/$(database)/documents/tenants/$(tid)).data.nextBilling is number)
+             || request.time.toMillis() < get(/databases/$(database)/documents/tenants/$(tid)).data.nextBilling + 259200000)
+          : (get(/databases/$(database)/documents/tenants/$(tid)).data.status == 'trial'
+             && (get(/databases/$(database)/documents/tenants/$(tid)).data.trialEnds is number
+                 ? request.time.toMillis() < get(/databases/$(database)/documents/tenants/$(tid)).data.trialEnds + 259200000
+                 : (get(/databases/$(database)/documents/tenants/$(tid)).data.trialStart is timestamp
+                    && request.time < get(/databases/$(database)/documents/tenants/$(tid)).data.trialStart + duration.value(17, 'd'))));
+      }
+      function isAdmin() { return isMember(tid) && open(); }
+      function nowMs() { return request.time.toMillis(); }
+      function ms(v) { return v is number && v > nowMs() - 43200000 && v < nowMs() + 120000; }
+
+      // ===== بيانات تطبيق المحل (نفس منطق قواعد Thrills، لكن جوه المحل) =====
+      match /config/{doc} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+      match /staff/{id} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+
+      match /attendance/{id} {
+        allow read: if true;
+        allow create: if isAdmin() || open() && (
+          request.resource.data.keys().hasOnly(['staffId','name','branch','date','inAt','outAt','shiftId','shiftStart','lateMin','manual','ts'])
+          && request.resource.data.staffId is string
+          && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.staffId))
+          && request.resource.data.outAt == null
+          && request.resource.data.manual == false
+          && request.resource.data.ts == request.time
+          && ms(request.resource.data.inAt));
+        allow update: if isAdmin() || open() && (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['outAt','earlyLeave'])
+          && (!('earlyLeave' in request.resource.data) || request.resource.data.earlyLeave == null
+              || (request.resource.data.earlyLeave is map && request.resource.data.earlyLeave.keys().hasOnly(['to','rem'])
+                  && request.resource.data.earlyLeave.to is string && request.resource.data.earlyLeave.to.size() < 40
+                  && request.resource.data.earlyLeave.rem is number))
+          && (
+            // تسجيل انصراف
+            (resource.data.outAt == null && ms(request.resource.data.outAt))
+            // تراجع عن الانصراف (خلال 4 دقايق)
+            || (resource.data.outAt != null && request.resource.data.outAt == null && nowMs() - resource.data.outAt < 240000)
+          ));
+        // تراجع عن الحضور (خلال 4 دقايق)
+        allow delete: if isAdmin() || open() && (resource.data.manual == false && nowMs() - resource.data.ts.toMillis() < 240000);
+      }
+
+      // التنبيهات: أي جهاز يقدر يسجل تنبيه جديد مرة واحدة بس (منع التكرار)، والمدير بس هو اللي يقراها
+      match /alerts/{id} {
+        allow read: if isAdmin();
+        allow create: if open() && request.resource.data.keys().hasOnly(['kind','staffId','name','branch','msg','date','ts'])
+                      && request.resource.data.kind in ['late','early','absent','forgot','test','stock']
+                      && request.resource.data.msg is string && request.resource.data.msg.size() < 300
+                      && request.resource.data.ts == request.time;
+        allow update, delete: if isAdmin();
+      }
+
+      // تقفيل اليوم والمصروفات والإعدادات: المدير بس يقرا. الكاشير على التابلت يقدر يعمل تقفيل جديد مرة واحدة لكل يوم (ويتسجل مصروفات الدرج)
+      match /closings/{id} {
+        allow read: if isAdmin();
+        allow create: if isAdmin() || open() && (
+          id == request.resource.data.date + '_' + request.resource.data.branch
+          && request.resource.data.keys().hasOnly(['date','branch','by','byId','pos','manualPos','file','opening','counted','withdrawn','expTotal','expected','diff','note','ts'])
+          && request.resource.data.date is string && request.resource.data.date.size() == 10
+          && request.resource.data.branch is string && request.resource.data.branch.size() < 60
+          && request.resource.data.byId is string && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.byId))
+          && request.resource.data.pos is map
+          && request.resource.data.note is string && request.resource.data.note.size() < 400
+          && request.resource.data.ts == request.time);
+        allow update, delete: if isAdmin();
+      }
+      match /expenses/{id} {
+        allow read: if isAdmin();
+        allow create: if isAdmin() || open() && (
+          request.resource.data.keys().hasOnly(['date','branch','cat','amount','supplier','note','from','closingId','by','ts'])
+          && request.resource.data.from == 'drawer'
+          && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount < 100000
+          && request.resource.data.cat is string && request.resource.data.cat.size() < 40
+          && request.resource.data.note is string && request.resource.data.note.size() < 200
+          && request.resource.data.ts == request.time);
+        allow update, delete: if isAdmin();
+      }
+      match /acfg/{doc} {
+        allow read, write: if isAdmin();
+      }
+
+      // طلبات نواقص الأيس كريم: الفرع بيعمل طلب جديد، والمصنع/الفرع بيغيّروا الحالة بس (بالترتيب)، والمدير بس هو اللي يمسح
+      match /orders/{id} {
+        allow read: if true;
+        allow create: if isAdmin() || open() && (
+          request.resource.data.keys().hasOnly(['branch','branchName','by','items','note','urgent','status','ts'])
+          && request.resource.data.status == 'new'
+          && request.resource.data.branch is string && request.resource.data.branch.size() < 60
+          && request.resource.data.branchName is string && request.resource.data.branchName.size() < 80
+          && request.resource.data.by is string && request.resource.data.by.size() > 1 && request.resource.data.by.size() < 60
+          && request.resource.data.items is list && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 60
+          && request.resource.data.note is string && request.resource.data.note.size() < 300
+          && request.resource.data.urgent is bool
+          && request.resource.data.ts == request.time);
+        allow update: if isAdmin() || open() && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','prepAt','sentAt','doneAt','cancelAt'])
+            && (
+              (resource.data.status == 'new' && request.resource.data.status in ['prep','sent','cancelled'])
+              || (resource.data.status == 'prep' && request.resource.data.status in ['sent','cancelled'])
+              || (resource.data.status == 'sent' && request.resource.data.status == 'done')))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fnote'])
+            && request.resource.data.fnote is string && request.resource.data.fnote.size() < 200
+            && resource.data.status in ['new','prep','sent']));
+        allow delete: if isAdmin();
+      }
+
+      // التكلفة والوصفات: أسعار وتكاليف للمدير بس
+      match /ingredients/{id} { allow read, write: if isAdmin(); }
+      match /recipes/{id} { allow read, write: if isAdmin(); }
+      match /costcfg/{doc} { allow read, write: if isAdmin(); }
+
+      // كتاب الوصفات للباريستا (من غير أسعار تكلفة): الكل يقرا، المدير بس يكتب
+      match /recipebook/{id} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+
+      // تبديل الشيفت: الموظف بيسجّل تبديل بينه وبين زميل (بيتطبّق فوراً)، والمدير بس هو اللي يلغيه أو يمسحه
+      match /swapreqs/{id} {
+        allow read: if true;
+        allow create: if isAdmin() || open() && (
+          request.resource.data.keys().hasOnly(['date','aId','aName','bId','bName','aNew','bNew','status','by','ts'])
+          && request.resource.data.date is string && request.resource.data.date.size() == 10
+          && request.resource.data.aId is string && request.resource.data.bId is string
+          && request.resource.data.aId != request.resource.data.bId
+          && request.resource.data.by == request.resource.data.aId
+          && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.aId))
+          && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.bId))
+          && request.resource.data.aName is string && request.resource.data.aName.size() < 80
+          && request.resource.data.bName is string && request.resource.data.bName.size() < 80
+          && request.resource.data.aNew is map && request.resource.data.bNew is map
+          && request.resource.data.status == 'active'
+          && request.resource.data.ts == request.time);
+        allow update, delete: if isAdmin();
+      }
+
+      // طلبات الإجازة: الموظف بيبعت طلب (نوع من قايمة ثابتة، من غير نص حر)، والمدير بس هو اللي يوافق أو يرفض
+      match /leavereqs/{id} {
+        allow read: if true;
+        allow create: if isAdmin() || open() && (
+          request.resource.data.keys().hasOnly(['staffId','staffName','date','kind','status','by','ts'])
+          && request.resource.data.staffId is string && request.resource.data.by == request.resource.data.staffId
+          && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.staffId))
+          && request.resource.data.staffName is string && request.resource.data.staffName.size() < 80
+          && request.resource.data.date is string && request.resource.data.date.size() == 10
+          && request.resource.data.kind in ['إجازة عادية','ظرف طارئ','مرضي']
+          && request.resource.data.status == 'pending'
+          && request.resource.data.ts == request.time);
+        allow update, delete: if isAdmin();
+      }
+
+      // سجل الباريستا والموظف المثالي: الكل يقرا، المدير بس يكتب (من غير مرتبات)
+      match /pub/{id} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+
+      // سجل التدقيق: المدير بس يقرا ويضيف، ومحدش يعدّل أو يمسح (سجل ثابت)
+      match /audit/{id} {
+        allow read, create: if isAdmin();
+        allow update, delete: if false;
+      }
+
+      // المخزون: الباريستا (من التابلت) بيسجّل استلام وهدر، والمدير بس هو اللي يقرا الحركات ويصحّح. سجل الحركات ثابت
+      match /inv_batches/{id} {
+        allow read: if true;
+        allow create: if isAdmin() || open() && (
+          request.resource.data.keys().hasOnly(['ingId','name','qty','qtyLeft','open','recv','exp','byId','byName','ts'])
+          && request.resource.data.ingId is string && request.resource.data.name is string && request.resource.data.name.size() < 80
+          && request.resource.data.qty is number && request.resource.data.qty > 0 && request.resource.data.qty < 10000000
+          && request.resource.data.qtyLeft == request.resource.data.qty
+          && request.resource.data.open == true
+          && request.resource.data.byId is string && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.byId))
+          && request.resource.data.ts == request.time);
+        allow update: if isAdmin() || open() && (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['qtyLeft','open'])
+          && request.resource.data.qtyLeft is number && request.resource.data.qtyLeft >= 0
+          && request.resource.data.qtyLeft < resource.data.qtyLeft
+          && request.resource.data.open == (request.resource.data.qtyLeft > 0));
+        // تراجع عن استلام غلط خلال 4 دقايق
+        allow delete: if isAdmin() || open() && nowMs() - resource.data.ts.toMillis() < 240000;
+      }
+      match /inv_cfg/{doc} { allow read, write: if isAdmin(); }
+      match /inv_counts/{id} { allow read, write: if isAdmin(); }
+      match /purchase_orders/{id} { allow read, write: if isAdmin(); }
+      match /inv_moves/{id} {
+        allow read: if isAdmin();
+        allow create: if isAdmin() || open() && (
+          request.resource.data.keys().hasOnly(['type','ingId','name','qty','batchId','reason','date','exp','byId','byName','ts'])
+          && request.resource.data.type in ['recv','waste','undo']
+          && request.resource.data.qty is number && request.resource.data.qty > 0
+          && request.resource.data.ingId is string && request.resource.data.name is string && request.resource.data.name.size() < 80
+          && request.resource.data.byId is string && exists(/databases/$(database)/documents/tenants/$(tid)/staff/$(request.resource.data.byId))
+          && request.resource.data.ts == request.time);
+        allow update, delete: if false;
+      }
+
+      // المرتبات: كلها للمدير بس (مرتبات، بنود، قواعد، شهور مقفولة)
+      match /pay/{id} { allow read, write: if isAdmin(); }
+      match /payitems/{id} { allow read, write: if isAdmin(); }
+      match /paycfg/{doc} { allow read, write: if isAdmin(); }
+      match /paymonths/{id} { allow read, write: if isAdmin(); }
     }
 
     // أي مستخدم يعرف هو تابع لأنهي محل (التسجيل الذاتي: محل بنفس uid صاحبه، دور owner)
