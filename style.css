@@ -794,3 +794,11 @@ html[dir="ltr"] .stp-b svg{transform:scaleX(-1)}
 .mp-m[data-now="1"]:not([aria-pressed="true"]){border-color:var(--accent);color:var(--acc-t)}
 .mp-m:disabled{opacity:.3;cursor:default}
 .mp-m:hover:not(:disabled):not([aria-pressed="true"]){background:var(--accent-soft)}
+
+/* الجرد وأوامر الشراء */
+.stickybar{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:5;background:var(--bg);padding:10px 0;border-top:1px solid var(--line);margin-top:8px}
+.stickybar .btn.pri{flex:1;min-height:48px}
+.cnt-in{display:flex;align-items:center;gap:6px;margin:0}
+.cnt-in .inp{width:88px;min-height:44px;text-align:center}
+.cnt-in small{color:var(--muted);min-width:30px}
+.item.cnt .st,.item.po-l .st{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}

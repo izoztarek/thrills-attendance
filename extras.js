@@ -180,7 +180,7 @@ function tabLedger(){
     '<label class="f">ملاحظة (اختياري)<input id="xb-note" class="inp" autocomplete="off" placeholder="مثلاً: ولا يوم تأخير وعمل ممتاز"></label>'+
     '<div class="actions"><button class="btn pri" data-xa="best-set">اعتمد الموظف المثالي</button>'+(best?'<button class="btn bad" data-xa="best-clear">شيل</button>':'')+'<button class="btn" data-xa="pub-now">نشر سجل الباريستا</button></div>'+
     '<small>الحضور والتأخير بيظهروا للموظف في "سجلي" لوحدهم. المكافآت والجزاءات بتتحدّث لما تسجّل بند، و"نشر سجل الباريستا" لو عايز تحدّثها يدوي.</small></section>';
-  return '<div class="actions"><button class="btn pri" data-xa="fin-open">+ تسجيل بند مالي</button><button class="btn" data-act="swap-open">تبديل شيفت (مدير)</button></div>'+idl+swaps+fin+auditBox();
+  return '<div class="actions"><button class="btn pri" data-xa="fin-open">+ تسجيل بند مالي</button><button class="btn" data-act="swap-open">تبديل شيفت (مدير)</button></div>'+leaveSection()+idl+swaps+fin+auditBox();
 }
 /* سجل تدقيق الحضور: كل تعديل/حذف/تسجيل يدوي من المدير */
 let AUD=null,audBusy=false;
@@ -204,8 +204,66 @@ async function bestSet(){
 async function bestClear(){const t=T();if(await t.wr(()=>t.S.db.doc('pub/_best').delete()))t.toast('اتشال')}
 async function swapCancelReq(id){const t=T();if(await t.wr(()=>t.S.db.doc('swapreqs/'+id).update({status:'cancelled'}))){t.toast('اتلغى التبديل');t.adminBody()}}
 
+
+/* ---------- طلبات الإجازة: الموظف بيطلب، والمدير بيوافق (بتتحوّل لبند "إجازة بإذن" في المرتبات) ---------- */
+const LK=['إجازة عادية','ظرف طارئ','مرضي'];
+const LS={pending:['مستنية','warn'],approved:['اتوافق عليها','ok'],rejected:['اترفضت','bad']};
+const LV={list:[],uid:null,unsub:null};
+function lvSub(){
+  const t=T(),S=t.S;const u=S.fbUser&&S.fbUser.uid;if(!S.isAdmin||!u||!S.db||LV.uid===u)return;
+  if(LV.unsub){try{LV.unsub()}catch(e){}}LV.uid=u;
+  LV.unsub=S.db.collection('leavereqs').orderBy('ts','desc').limit(40).onSnapshot(q=>{
+    LV.list=t.mapDocs(q);const a=document.activeElement;
+    if(S.view==='admin'&&!document.querySelector('#modal .sheet')&&!(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName))){if(S.tab==='ledger')t.adminBody();else if(S.tab==='home'&&window.ThrillsHome)window.ThrillsHome.refresh()}
+  },()=>{});
+}
+const pendingLeaves=()=>LV.list.filter(r=>r.status==='pending').length;
+function leaveSection(){
+  const t=T(),{esc,fmtDate}=t;lvSub();
+  const pend=LV.list.filter(r=>r.status==='pending'),done=LV.list.filter(r=>r.status!=='pending').slice(0,8);
+  const row=(r,btns)=>'<article class="item"><div class="who" style="flex:1 1 200px"><div><b>'+esc(r.staffName||'—')+'</b><small>'+esc(fmtDate(r.date))+' · '+esc(r.kind||'')+'</small></div></div><div class="st">'+btns+'</div></article>';
+  return '<section class="sec"><h3>طلبات الإجازة'+(pend.length?' <span class="pill warn">'+pend.length+'</span>':'')+'</h3>'+
+    (pend.length?'<div class="list">'+pend.map(r=>row(r,'<button class="btn sm ok" data-xa="lv-ok" data-id="'+esc(r.id)+'">موافقة</button><button class="btn sm bad" data-xa="lv-no" data-id="'+esc(r.id)+'">رفض</button>')).join('')+'</div>':'<div class="empty">مفيش طلبات مستنية.</div>')+
+    (done.length?'<small class="muted">آخر القرارات</small><div class="list">'+done.map(r=>row(r,'<span class="pill '+(LS[r.status]||LS.pending)[1]+'">'+(LS[r.status]||LS.pending)[0]+'</span>')).join('')+'</div>':'')+
+    '<small>الموافقة بتسجّل اليوم ده "إجازة بإذن" في المرتبات تلقائي (من غير خصم غياب).</small></section>';
+}
+async function leaveDecide(id,ok){
+  const t=T(),{S,wr,toast,uid}=t;const r=LV.list.find(x=>x.id===id);if(!r||r.status!=='pending')return;
+  const b=S.db.batch();
+  b.update(S.db.doc('leavereqs/'+id),{status:ok?'approved':'rejected',decidedAt:Date.now()});
+  if(ok)b.set(S.db.doc('payitems/'+uid('pi')),{staffId:r.staffId,month:r.date.slice(0,7),type:'leave',date:r.date,note:'طلب إجازة: '+(r.kind||''),reqId:id,ts:Date.now(),by:(S.fbUser&&S.fbUser.email)||''});
+  if(await wr(()=>b.commit()))toast(ok?'اتوافق على الإجازة':'اترفض الطلب');
+}
+async function leaveOpen(id){
+  const t=T(),{S,addDays}=t;const st=S.staff.find(x=>x.id===id);if(!st)return;
+  state.lv={id,name:st.name,date:addDays(S.today,1),kind:LK[0],mine:null,busy:false};leaveDraw();
+  try{const q=await S.db.collection('leavereqs').where('staffId','==',id).get();state.lv.mine=t.mapDocs(q).sort((a,b)=>a.date<b.date?1:-1).slice(0,8)}catch(e){state.lv.mine=[]}
+  if(state.lv&&state.lv.id===id)leaveDraw();
+}
+function leaveDraw(){
+  const t=T(),{S,esc,openModal,addDays,fmtDate}=t,w=state.lv;if(!w)return;
+  const mine=w.mine;
+  openModal('<h2>طلب إجازة — '+esc(w.name)+'</h2><small>اختار اليوم ونوع الإجازة. المدير هيوافق أو يرفض وهتشوف الرد هنا.</small>'+
+    '<label class="f">اليوم<input id="lv-d" class="inp" type="date" value="'+esc(w.date)+'" min="'+esc(S.today)+'" max="'+esc(addDays(S.today,90))+'"></label>'+
+    '<div class="f" style="gap:6px"><span>النوع</span><div class="chips" id="lv-k" style="flex-wrap:wrap;overflow:visible">'+LK.map(k=>'<button type="button" class="chip" data-xa="lv-kind" data-k="'+esc(k)+'" aria-pressed="'+(w.kind===k)+'" style="min-height:48px">'+esc(k)+'</button>').join('')+'</div></div>'+
+    '<div class="err" id="lv-err"></div><div class="actions"><button class="btn pri" data-xa="lv-go" style="min-height:52px">ابعت الطلب</button><button class="btn" data-act="close">رجوع</button></div>'+
+    '<section class="sec"><h3>طلباتي</h3>'+(mine==null?'<small class="muted">بيحمّل…</small>':mine.length?'<div class="list">'+mine.map(r=>'<div class="item"><div class="who"><div><b>'+esc(fmtDate(r.date))+'</b><small>'+esc(r.kind||'')+'</small></div></div><div class="st"><span class="pill '+(LS[r.status]||LS.pending)[1]+'">'+(LS[r.status]||LS.pending)[0]+'</span></div></div>').join('')+'</div>':'<small class="muted">مفيش طلبات قبل كده.</small>')+'</section>');
+  const d=document.getElementById('lv-d');if(d)d.onchange=e=>{w.date=e.target.value};
+}
+async function leaveGo(){
+  const t=T(),{S,wr,toast,uid,push,fmtDate}=t,w=state.lv;if(!w||w.busy)return;
+  const err=m=>{const e=document.getElementById('lv-err');if(e)e.textContent=m};
+  const d=(document.getElementById('lv-d')||{}).value||w.date;w.date=d;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||d<S.today)return err('اختار يوم من النهارده وطالع');
+  if((w.mine||[]).some(r=>r.date===d&&r.status!=='rejected'))return err('عندك طلب في اليوم ده بالفعل');
+  w.busy=true;const btn=document.querySelector('[data-xa=lv-go]');if(btn)btn.disabled=true;
+  const ok=await wr(()=>S.db.doc('leavereqs/'+uid('lv')).set({staffId:w.id,staffName:w.name,date:d,kind:w.kind,status:'pending',by:w.id,ts:firebase.firestore.FieldValue.serverTimestamp()}));
+  w.busy=false;
+  if(ok){push('🏖️ '+w.name+' طلب إجازة يوم '+fmtDate(d)+' ('+w.kind+')','leave');toast('اتبعت الطلب للمدير');await leaveOpen(w.id)}else if(btn)btn.disabled=false;
+}
+
 /* ---------- نسخة احتياطية ---------- */
-const COLS=['config','staff','attendance','alerts','closings','expenses','orders','ingredients','recipes','recipebook','costcfg','pay','payitems','paycfg','paymonths','acfg','swapreqs','pub','audit','inv_batches','inv_moves','inv_cfg'];
+const COLS=['config','staff','attendance','alerts','closings','expenses','orders','ingredients','recipes','recipebook','costcfg','pay','payitems','paycfg','paymonths','acfg','swapreqs','leavereqs','pub','audit','inv_batches','inv_moves','inv_cfg'];
 function curTheme(){try{return localStorage.getItem('thrills.theme')==='dark'?'dark':'light'}catch(e){return 'light'}}
 function setTheme(v){try{localStorage.setItem('thrills.theme',v)}catch(e){}document.documentElement.setAttribute('data-theme',v);const m=document.querySelector('meta[name=theme-color]');if(m)m.content=v==='dark'?'#231C1A':'#FCF6EC'}
 function themeBox(){
@@ -237,14 +295,14 @@ async function backup(){
 function whoOpen(kind){
   const t=T(),{S,esc,openModal}=t;
   const list=S.staff.filter(s=>s.active!==false&&(S.branch==='all'||s.branch===S.branch)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
-  const WT={swap:'تبديل شيفت',rec:'سجلي',inv:'استلام خامات'};
+  const WT={swap:'تبديل شيفت',rec:'سجلي',inv:'استلام خامات',leave:'طلب إجازة'};
   openModal('<h2>'+(WT[kind]||'سجلي')+'</h2><small>اختار اسمك وبعدين اكتب رقمك السري.</small><div class="grid" style="grid-template-columns:1fr 1fr">'+
     (list.length?list.map(s=>'<button class="tile" data-xa="who-pick" data-kind="'+kind+'" data-id="'+esc(s.id)+'"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><span class="tname">'+esc(s.name)+'</span></button>').join(''):'<div class="empty">مفيش موظفين.</div>')+
     '</div><div class="actions"><button class="btn" data-act="close">إلغاء</button></div>','wide');
 }
 function whoPick(kind,id){
   const t=T(),st=t.S.staff.find(x=>x.id===id);if(!st)return;
-  t.openPin({key:id,name:st.name,title:kind==='swap'?'تبديل شيفت':kind==='inv'?'استلام خامات':'سجلي',verify:p=>t.hashPin(st.id,p).then(h=>h===st.pinHash),onOk:()=>{if(kind==='swap')swapOpen(id);else if(kind==='inv'){if(window.ThrillsStock)window.ThrillsStock.kioskOpen(id)}else myRecord(id)}});
+  t.openPin({key:id,name:st.name,title:kind==='swap'?'تبديل شيفت':kind==='inv'?'استلام خامات':kind==='leave'?'طلب إجازة':'سجلي',verify:p=>t.hashPin(st.id,p).then(h=>h===st.pinHash),onOk:()=>{if(kind==='swap')swapOpen(id);else if(kind==='leave')leaveOpen(id);else if(kind==='inv'){if(window.ThrillsStock)window.ThrillsStock.kioskOpen(id)}else myRecord(id)}});
 }
 
 /* ---------- أحداث ---------- */
@@ -255,6 +313,12 @@ document.addEventListener('click',async e=>{
     case 'who-swap':whoOpen('swap');break;
     case 'who-rec':whoOpen('rec');break;
     case 'who-inv':whoOpen('inv');break;
+    case 'who-leave':whoOpen('leave');break;
+    case 'leave-me':leaveOpen(t.S.me);break;
+    case 'lv-kind':if(state.lv){state.lv.kind=b.dataset.k;document.querySelectorAll('#lv-k .chip').forEach(c=>c.setAttribute('aria-pressed',String(c===b)))}break;
+    case 'lv-go':await leaveGo();break;
+    case 'lv-ok':await leaveDecide(b.dataset.id,true);break;
+    case 'lv-no':await leaveDecide(b.dataset.id,false);break;
     case 'who-pick':whoPick(b.dataset.kind,b.dataset.id);break;
     case 'swap-me':swapOpen(t.S.me);break;
     case 'swap-go':await swapGo();break;
@@ -271,5 +335,5 @@ document.addEventListener('click',async e=>{
   }
 });
 
-window.ThrillsX={tabLedger,backupBox,themeBox,bestBanner,myRecord,whoOpen};
+window.ThrillsX={pendingLeaves,leaveSub:lvSub,tabLedger,backupBox,themeBox,bestBanner,myRecord,whoOpen};
 })();

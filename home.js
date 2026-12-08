@@ -23,6 +23,12 @@ function items(){
   if(st&&st.expired)out.push({lvl:'bad',title:st.expired+' دفعة خامات انتهت صلاحيتها',note:'لازم تتشال وتتسجّل هدر',acts:'<button class="btn sm" data-act="tab" data-t="expiry">افتح الصلاحية</button>'});
   if(st&&st.soon)out.push({lvl:'warn',title:st.soon+' دفعة قربت تنتهي',note:'استخدمها الأول',acts:'<button class="btn sm" data-act="tab" data-t="expiry">افتح الصلاحية</button>'});
   if(st&&st.low)out.push({lvl:'warn',title:st.low+' خامة تحت الحد الأدنى',note:'محتاجة طلبية',acts:'<button class="btn sm" data-act="tab" data-t="stock">افتح المخزون</button>'});
+  /* 0) محل لسه ما اتجهّزش */
+  if(window.ThrillsSetup&&window.ThrillsSetup.needed())out.unshift({lvl:'warn',title:'جهّز المحل في دقايق',note:'اسم المحل والفروع والشيفتات والموظفين',acts:'<button class="btn sm pri" data-wz="open">ابدأ الإعداد</button>'});
+  /* 4) طلبات إجازة مستنية */
+  const X=window.ThrillsX;if(X&&X.leaveSub)X.leaveSub();
+  const pl=X&&X.pendingLeaves?X.pendingLeaves():0;
+  if(pl)out.unshift({lvl:'warn',title:pl+' طلب إجازة مستني ردك',note:'موافقة أو رفض',acts:'<button class="btn sm" data-act="tab" data-t="ledger">افتح الطلبات</button>'});
   return {list:out,dr,hasStock:!!st};
 }
 

@@ -71,10 +71,10 @@ function sub(){
   const fail=()=>{t.toast('مقدرتش أحمّل المخزون. جرّب تاني')};
   K.unsubs.push(S.db.collection('ingredients').onSnapshot(q=>{K.ings=t.mapDocs(q).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));K.ok.i=true;syncItems();refresh()},()=>{K.ok.i=true;fail();refresh()}));
   K.unsubs.push(S.db.collection('inv_batches').where('open','==',true).onSnapshot(q=>{K.batches=t.mapDocs(q);K.ok.b=true;refresh()},()=>{K.ok.b=true;fail();refresh()}));
-  K.unsubs.push(S.db.doc('inv_cfg/main').onSnapshot(s=>{const d=s.exists?s.data():{};K.cfg={min:d.min||{},alert:d.alert||{},pack:d.pack||{}};syncItems();refresh()},()=>{}));
+  K.unsubs.push(S.db.doc('inv_cfg/main').onSnapshot(s=>{const d=s.exists?s.data():{};K.cfg={min:d.min||{},alert:d.alert||{},pack:d.pack||{},sup:d.sup||{}};syncItems();refresh()},()=>{}));
 }
 function clear(){
-  K.unsubs.forEach(f=>{try{f()}catch(e){}});K.unsubs=[];K.subUid=null;K.ings=[];K.batches=[];K.moves=null;K.cfg={min:{},alert:{},pack:{}};K.ok={i:false,b:false};K.syncSig='';
+  K.unsubs.forEach(f=>{try{f()}catch(e){}});K.unsubs=[];K.subUid=null;K.ings=[];K.batches=[];K.moves=null;K.cfg={min:{},alert:{},pack:{},sup:{}};K.ok={i:false,b:false};K.syncSig='';
   kClose();
 }
 /* بيحدّث قايمة الخامات اللي بتظهر للتابلت (اسم + نوع بس) لو اتغيّرت */
@@ -88,7 +88,8 @@ function syncItems(){
 function refresh(){
   const t=T();if(!t)return;const {S,$}=t;
   if(S.view!=='admin'||!$('#abody'))return;
-  if(['stock','expiry','moves','home'].indexOf(S.tab)<0)return;
+  if(['stock','expiry','moves','home','count','po'].indexOf(S.tab)<0)return;
+  if(S.tab==='count'||S.tab==='po'){if($('#abody .cloading')&&K.ok.i&&K.ok.b)$('#abody').innerHTML=tab(S.tab);return}
   if($('#abody .cloading')&&K.ok.i&&K.ok.b){$('#abody').innerHTML=tab(S.tab);return}
   fill();
 }
@@ -125,7 +126,7 @@ function list(){
 }
 function tab(name){
   sub();if(!(K.ok.i&&K.ok.b))return '<div class="empty cloading">جاري التحميل...</div>';
-  return name==='expiry'?tabExpiry():name==='moves'?tabMoves():tabStock();
+  return name==='expiry'?tabExpiry():name==='moves'?tabMoves():name==='count'?tabCount():name==='po'?tabPO():tabStock();
 }
 function tabStock(){
   const {esc}=T();
@@ -240,6 +241,196 @@ async function writeOff(g,qty,reason,w){
   p.out.forEach(({b:bt,take})=>{const left=r3(n(bt.qtyLeft)-take);b.update(S.db.doc('inv_batches/'+bt.id),{qtyLeft:left,open:left>0})});
   b.set(S.db.doc('inv_moves/'+uid('m')),{type:'waste',ingId:g.id,name:g.name,qty:r3(qty),reason,date:todayK(),byId:w.byId,byName:w.byName,ts});
   return {ok:await wr(()=>b.commit())};
+}
+
+/* ================= الجرد، تقرير الهدر، وأوامر الشراء (المدير) ================= */
+const CT={on:false,vals:{},q:'',counts:null,wm:'',waste:null,wLoading:false};
+const PO={list:null,d:null,busy:false};
+const dispU=k=>k==='w'?{n:'كجم',f:1000}:k==='v'?{n:'لتر',f:1000}:{n:'حبة',f:1};
+const ingOf=id=>K.ings.find(g=>g.id===id);
+function perBase(id){const g=ingOf(id);if(!g)return 0;const u=U[g.buyUnit];const q=u?n(g.buyQty)*u.f:0;return q>0?n(g.buyPrice)/q:0}
+const egp=x=>nf(Math.round(x*100)/100,2)+' ج';
+function redrawTab(name){const {S,$}=T();if(S.view==='admin'&&S.tab===name&&$('#abody')&&!document.querySelector('#modal .sheet'))$('#abody').innerHTML=name==='count'?tabCount():tabPO()}
+const curMonth=()=>todayK().slice(0,7);
+const monthRange=m=>{const p=m.split('-').map(Number);return [m+'-01',m+'-'+String(new Date(p[0],p[1],0).getDate()).padStart(2,'0')]};
+const shiftMonth=(m,d)=>{const p=m.split('-').map(Number);const x=new Date(p[0],p[1]-1+d,1);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')};
+const monthLabel=m=>{const p=m.split('-').map(Number);return new Date(p[0],p[1]-1,1).toLocaleDateString(window.TLOC,{month:'long',year:'numeric'})};
+
+function loadCounts(){
+  const t=T();if(CT.counts!==null)return;CT.counts=[];
+  t.S.db.collection('inv_counts').orderBy('ts','desc').limit(12).get().then(q=>{CT.counts=t.mapDocs(q);redrawTab('count')}).catch(()=>{CT.counts=[]});
+}
+function loadWaste(){
+  const t=T();if(!CT.wm)CT.wm=curMonth();const m=CT.wm;
+  if(CT.waste&&CT.waste.month===m||CT.wLoading)return;CT.wLoading=true;const [a,b]=monthRange(m);
+  t.S.db.collection('inv_moves').where('date','>=',a).where('date','<=',b).get().then(q=>{
+    CT.waste={month:m,rows:t.mapDocs(q).filter(x=>x.type==='waste')};CT.wLoading=false;redrawTab('count');
+  }).catch(()=>{CT.waste={month:m,rows:[]};CT.wLoading=false});
+}
+function wasteReport(){
+  const {esc,monthStepper}=T();loadWaste();const m=CT.wm||curMonth();
+  const head='<div class="ctrl stp-row">'+monthStepper(m,monthLabel(m),'data-sk="wm-prev"','data-sk="wm-next"','data-sk="wm-pick"')+'</div>';
+  if(!CT.waste||CT.waste.month!==m)return '<section class="sec"><h3>تقرير الهدر</h3>'+head+'<div class="empty">بيحمّل…</div></section>';
+  const rows=CT.waste.rows,byR={},byI={};let tot=0;
+  rows.forEach(x=>{const v=n(x.qty)*perBase(x.ingId);tot+=v;const r=x.reason||'أخرى';(byR[r]=byR[r]||{v:0,c:0});byR[r].v+=v;byR[r].c++;const k=x.ingId;(byI[k]=byI[k]||{name:x.name||'?',v:0,q:0,kind:(itemOf(k)||{}).kind||'p'});byI[k].v+=v;byI[k].q+=n(x.qty)});
+  const rs=Object.keys(byR).sort((a,b)=>byR[b].v-byR[a].v),is=Object.keys(byI).sort((a,b)=>byI[b].v-byI[a].v).slice(0,6);
+  const row=(l,v)=>'<div class="sr"><span>'+l+'</span><b class="num">'+v+'</b></div>';
+  return '<section class="sec"><h3>تقرير الهدر</h3>'+head+
+    '<div class="tiles"><div class="stat '+(tot>0?'bad':'ok')+'"><b class="num">'+nf(Math.round(tot))+'</b><span>قيمة الهدر (ج)</span></div><div class="stat"><b class="num">'+rows.length+'</b><span>عدد مرات الهدر</span></div></div>'+
+    (rows.length?'<h4 style="margin:10px 0 4px">حسب السبب</h4>'+rs.map(r=>row(esc(r)+' <small class="muted">('+byR[r].c+')</small>',egp(byR[r].v))).join('')+
+      '<h4 style="margin:10px 0 4px">أكتر خامات اتهدرت</h4>'+is.map(k=>row(esc(byI[k].name)+' <small class="muted">'+fmtQty(byI[k].q,byI[k].kind)+'</small>',egp(byI[k].v))).join('')+
+      '<small class="muted">القيمة = الكمية × سعر شراء الخامة المسجّل في "الخامات".</small>':'<div class="muted">مفيش هدر متسجّل في الشهر ده.</div>')+'</section>';
+}
+function tabCount(){
+  const {esc,fmtDate}=T();loadCounts();
+  if(CT.on)return countForm();
+  const hist=(CT.counts||[]).map(c=>'<article class="item rc" data-sk="ct-view" data-id="'+esc(c.id)+'" role="button" tabindex="0"><div class="who"><div><b>'+esc(fmtDate(c.date))+'</b><small class="muted">'+nf(c.n||0,0)+' خامة اتعدّت'+(c.by?' · '+esc(c.by):'')+'</small></div></div>'+
+    '<div class="st"><span class="pill '+(n(c.varVal)<0?'bad':n(c.varVal)>0?'warn':'ok')+'">'+(n(c.varVal)===0?'مظبوط':(n(c.varVal)<0?'عجز ':'زيادة ')+egp(Math.abs(n(c.varVal))))+'</span></div></article>').join('');
+  return '<div class="fnote">الجرد: بتعدّ الكميات الفعلية على الرف، والنظام بيقارنها بالرصيد وبيصحّحه، وبيطلعلك قيمة العجز أو الزيادة.</div>'+
+    '<div class="ctrl"><button class="btn pri" data-sk="ct-start">+ ابدأ جرد جديد</button></div>'+
+    '<section class="sec"><h3>آخر الجردات</h3><div class="list">'+(hist||'<div class="empty">'+(CT.counts===null?'بيحمّل…':'لسه ما عملتش جرد.')+'</div>')+'</div></section>'+wasteReport();
+}
+function ctRow(g){
+  const {esc}=T();const d=dispU(g.kind),v=CT.vals[g.id];
+  return '<article class="item cnt"><div class="who"><span class="av">'+esc(Array.from(g.name)[0]||'؟')+'</span><div><b>'+esc(g.name)+'</b><small class="muted">على النظام: '+fmtQty(onHand(g.id),g.kind)+'</small></div></div>'+
+    '<div class="st"><span class="pill" id="cd-'+esc(g.id)+'">'+ctDiffTxt(g,v).t+'</span><label class="cnt-in"><input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-ct="'+esc(g.id)+'" placeholder="الفعلي" value="'+(v==null?'':esc(v))+'" aria-label="الكمية الفعلية من '+esc(g.name)+'"><small>'+d.n+'</small></label></div></article>';
+}
+function ctDiffTxt(g,v){
+  if(v==null||v==='')return {t:'',c:''};
+  const d=dispU(g.kind),diff=r3(n(v)*d.f-onHand(g.id));
+  return diff===0?{t:'مظبوط',c:'ok'}:{t:(diff<0?'ناقص ':'زيادة ')+fmtQty(Math.abs(diff),g.kind),c:diff<0?'bad':'warn'};
+}
+function ctList(){
+  const q=T().norm(CT.q);const rs=items().filter(g=>!q||T().norm(g.name).includes(q));
+  return rs.map(ctRow).join('')||'<div class="empty">مفيش خامة بالاسم ده</div>';
+}
+function countForm(){
+  const {esc}=T();const done=Object.keys(CT.vals).filter(k=>CT.vals[k]!=='').length;
+  if(!items().length)return '<div class="empty">ضيف الخامات الأول من قسم "الخامات".</div><div class="ctrl"><button class="btn" data-sk="ct-cancel">رجوع</button></div>';
+  return '<div class="fnote">اكتب الكمية الفعلية اللي عدّيتها لكل خامة. الخامة اللي تسيبها فاضية مش هتتغيّر.</div>'+
+    '<label class="search" style="max-width:none"><input id="ct-q" class="inp" type="search" autocomplete="off" placeholder="دوّر على خامة" value="'+esc(CT.q)+'"></label>'+
+    '<div class="list" id="ct-list">'+ctList()+'</div>'+
+    '<div class="actions stickybar"><button class="btn pri" data-sk="ct-review">راجع واحفظ (<span id="ct-n">'+done+'</span>)</button><button class="btn" data-sk="ct-cancel">إلغاء</button></div>';
+}
+function ctCalc(){
+  const lines=[];let varVal=0;
+  Object.keys(CT.vals).forEach(id=>{const v=CT.vals[id];const g=itemOf(id);if(v===''||!g)return;
+    const d=dispU(g.kind),sys=r3(onHand(id)),cnt=r3(n(v)*d.f),diff=r3(cnt-sys),val=r3(diff*perBase(id));lines.push({id,name:g.name,kind:g.kind||'p',sys,cnt,diff,val});varVal+=val});
+  return {lines,varVal:r3(varVal)};
+}
+function ctReview(){
+  const {openModal,esc,toast}=T();const c=ctCalc();
+  if(!c.lines.length){toast('اكتب كمية فعلية لخامة واحدة على الأقل');return}
+  const bad=c.lines.filter(l=>l.diff!==0);
+  openModal('<h2>مراجعة الجرد</h2><div class="tiles"><div class="stat"><b class="num">'+c.lines.length+'</b><span>خامة اتعدّت</span></div><div class="stat '+(bad.length?'warn':'ok')+'"><b class="num">'+bad.length+'</b><span>فيها فرق</span></div>'+
+    '<div class="stat '+(c.varVal<0?'bad':c.varVal>0?'warn':'ok')+'"><b class="num">'+nf(Math.round(c.varVal))+'</b><span>قيمة الفرق (ج)</span></div></div>'+
+    '<div class="list">'+(bad.map(l=>'<div class="item"><div class="who"><div><b>'+esc(l.name)+'</b><small class="muted">نظام '+fmtQty(l.sys,l.kind)+' · فعلي '+fmtQty(l.cnt,l.kind)+'</small></div></div><div class="st"><span class="pill '+(l.diff<0?'bad':'warn')+'">'+(l.diff<0?'ناقص ':'زيادة ')+fmtQty(Math.abs(l.diff),l.kind)+'</span></div></div>').join('')||'<div class="empty">كل الخامات اللي عدّيتها مظبوطة</div>')+'</div>'+
+    '<small class="muted">الاعتماد هيصحّح الرصيد في المخزون (الناقص بيتخصم من الأقدم صلاحية، والزيادة بتتسجّل كدفعة من غير صلاحية) والجرد بيتحفظ في السجل.</small>'+
+    '<div class="actions"><button class="btn pri" data-sk="ct-save">اعتمد الجرد</button><button class="btn" data-act="close">رجوع</button></div>');
+}
+async function ctSave(){
+  const t=T();const {S,wr,toast,closeModal,uid}=t;const c=ctCalc();if(!c.lines.length)return;
+  const bt=document.querySelector('[data-sk="ct-save"]');if(bt)bt.disabled=true;
+  const ts=firebase.firestore.FieldValue.serverTimestamp(),ops=[];
+  c.lines.forEach(l=>{
+    if(l.diff<0){
+      plan(l.id,-l.diff).out.forEach(({b:bt2,take})=>{const left=r3(n(bt2.qtyLeft)-take);ops.push(b=>b.update(S.db.doc('inv_batches/'+bt2.id),{qtyLeft:left,open:left>0}))});
+      ops.push(b=>b.set(S.db.doc('inv_moves/'+uid('m')),{type:'adjust',ingId:l.id,name:l.name,qty:l.diff,reason:'فرق جرد',date:todayK(),byId:'admin',byName:'المدير',ts}));
+    }else if(l.diff>0){
+      const bid=uid('b');
+      ops.push(b=>b.set(S.db.doc('inv_batches/'+bid),{ingId:l.id,name:l.name,qty:l.diff,qtyLeft:l.diff,open:true,recv:todayK(),exp:null,byId:'admin',byName:'المدير',ts}));
+      ops.push(b=>b.set(S.db.doc('inv_moves/'+uid('m')),{type:'adjust',ingId:l.id,name:l.name,qty:l.diff,batchId:bid,reason:'زيادة جرد',date:todayK(),byId:'admin',byName:'المدير',ts}));
+    }
+  });
+  ops.push(b=>b.set(S.db.doc('inv_counts/'+uid('c')),{date:todayK(),by:'المدير',n:c.lines.length,varVal:c.varVal,lines:c.lines,ts}));
+  for(let i=0;i<ops.length;i+=400){
+    const b=S.db.batch();ops.slice(i,i+400).forEach(f=>f(b));
+    if(!(await wr(()=>b.commit()))){if(bt)bt.disabled=false;return}
+  }
+  CT.on=false;CT.vals={};CT.q='';CT.counts=null;K.moves=null;closeModal();toast('اتعمل الجرد وصُحّح الرصيد');redrawTab('count');
+}
+function ctView(id){
+  const {openModal,esc,fmtDate}=T();const c=(CT.counts||[]).find(x=>x.id===id);if(!c)return;
+  openModal('<h2>جرد '+esc(fmtDate(c.date))+'</h2><div class="tiles"><div class="stat"><b class="num">'+nf(c.n||0,0)+'</b><span>خامة</span></div><div class="stat '+(n(c.varVal)<0?'bad':n(c.varVal)>0?'warn':'ok')+'"><b class="num">'+nf(Math.round(n(c.varVal)))+'</b><span>قيمة الفرق (ج)</span></div></div>'+
+    '<div class="list">'+(c.lines||[]).map(l=>'<div class="item"><div class="who"><div><b>'+esc(l.name)+'</b><small class="muted">نظام '+fmtQty(l.sys,l.kind)+' · فعلي '+fmtQty(l.cnt,l.kind)+'</small></div></div><div class="st"><span class="pill '+(l.diff<0?'bad':l.diff>0?'warn':'ok')+'">'+(l.diff===0?'مظبوط':(l.diff<0?'ناقص ':'زيادة ')+fmtQty(Math.abs(l.diff),l.kind))+'</span></div></div>').join('')+'</div><div class="actions"><button class="btn" data-act="close">قفل</button></div>');
+}
+
+/* ---------- أوامر الشراء ---------- */
+const POST={draft:['مسودة',''],sent:['اتبعت','warn'],received:['اتسلّم','ok']};
+function loadPO(force){
+  const t=T();if(PO.list!==null&&!force)return;PO.list=PO.list||[];
+  t.S.db.collection('purchase_orders').orderBy('created','desc').limit(40).get().then(q=>{PO.list=t.mapDocs(q);redrawTab('po')}).catch(()=>{});
+}
+const poTotal=lines=>(lines||[]).reduce((a,l)=>a+n(l.qty)*perBase(l.ingId),0);
+function tabPO(){
+  const {esc,fmtDate,dkey}=T();loadPO();
+  const rows=(PO.list||[]).map(p=>{const st=POST[p.status]||POST.draft,tot=poTotal(p.lines);
+    return '<article class="item rc" data-sk="po-open" data-id="'+esc(p.id)+'" role="button" tabindex="0"><div class="who"><div><b>'+esc(p.supplier||'من غير مورّد')+'</b><small class="muted">'+esc(fmtDate(p.date||dkey(p.created||Date.now())))+' · '+(p.lines||[]).length+' صنف'+(tot>0?' · تقديري '+egp(tot):'')+'</small></div></div><div class="st"><span class="pill '+st[1]+'">'+st[0]+'</span></div></article>'}).join('');
+  return '<div class="fnote">أوامر الشراء بتتجهّز من الخامات اللي نزلت تحت الحد الأدنى، بتتقسّم على الموردين، وتتبعت واتساب. لما البضاعة توصل علّمها "اتسلّم" وهيتسجّل مصروف.</div>'+
+    '<div class="ctrl"><button class="btn pri" data-sk="po-auto">+ أمر من النواقص</button><button class="btn" data-sk="po-new">+ أمر يدوي</button></div>'+
+    '<div class="list">'+(rows||'<div class="empty">'+(PO.list===null?'بيحمّل…':'مفيش أوامر شراء لسه.')+'</div>')+'</div>';
+}
+function supplierOf(id){const g=ingOf(id);return (g&&g.supplier)||''}
+function suggestQty(id){
+  const g=itemOf(id),mn=g?g.mn:0,have=onHand(id);let need=Math.max(0,mn*2-have);const pk=g&&g.ps>0?g.ps:0;
+  if(pk>0)need=Math.ceil(need/pk)*pk;return r3(need);
+}
+async function poAuto(){
+  const t=T();const {S,wr,toast,uid}=t;
+  const low=items().filter(g=>g.mn>0&&onHand(g.id)<g.mn);
+  if(!low.length){toast('مفيش خامات تحت الحد الأدنى. اضبط "الحد الأدنى" لكل خامة من تبويب المخزون');return}
+  const groups={};low.forEach(g=>{const s=supplierOf(g.id);(groups[s]=groups[s]||[]).push({ingId:g.id,name:g.name,kind:g.kind||'p',qty:suggestQty(g.id)})});
+  const b=S.db.batch(),sup=K.cfg.sup||{};
+  Object.keys(groups).forEach(s=>b.set(S.db.doc('purchase_orders/'+uid('po')),{supplier:s,phone:(sup[s]&&sup[s].phone)||'',status:'draft',lines:groups[s],note:'',date:todayK(),created:Date.now()}));
+  if(await wr(()=>b.commit())){PO.list=null;toast('اتجهّز '+Object.keys(groups).length+' أمر شراء');redrawTab('po')}
+}
+function poNew(){PO.d={id:null,supplier:'',phone:'',status:'draft',lines:[],note:'',date:todayK(),created:Date.now()};poModal()}
+function poOpen(id){const p=(PO.list||[]).find(x=>x.id===id);if(!p)return;PO.d=JSON.parse(JSON.stringify(p));poModal()}
+function poText(p){
+  const S=T().S;const shop=(S.cfg&&S.cfg.shopName)||'Thrills';
+  const ls=(p.lines||[]).filter(l=>n(l.qty)>0).map(l=>'- '+l.name+': '+nf(n(l.qty)/dispU(l.kind).f,2)+' '+dispU(l.kind).n).join('\n');
+  return 'طلب شراء من '+shop+'\nالتاريخ: '+p.date+(p.supplier?'\nالمورّد: '+p.supplier:'')+'\n\n'+ls+(p.note?'\n\nملاحظة: '+p.note:'')+'\n\nشكراً';
+}
+function poModal(){
+  const {openModal,esc}=T();const p=PO.d;if(!p)return;const ro=p.status==='received';
+  const sups=Array.from(new Set(K.ings.map(g=>g.supplier).filter(Boolean)));
+  const lines=(p.lines||[]).map((l,i)=>{const d=dispU(l.kind);return '<div class="item po-l"><div class="who"><div><b>'+esc(l.name)+'</b><small class="muted">'+(perBase(l.ingId)>0?egp(n(l.qty)*perBase(l.ingId)):'')+'</small></div></div><div class="st"><label class="cnt-in"><input class="inp num" type="number" inputmode="decimal" min="0" step="any" data-pl="'+i+'" value="'+r3(n(l.qty)/d.f)+'"'+(ro?' disabled':'')+'><small>'+d.n+'</small></label>'+(ro?'':'<button class="btn sm bad" data-sk="po-del" data-i="'+i+'" aria-label="شيل">✕</button>')+'</div></div>'}).join('');
+  const addOpts=items().map(g=>'<option value="'+esc(g.id)+'">'+esc(g.name)+'</option>').join('');
+  openModal('<h2>'+(p.id?'أمر شراء':'أمر شراء جديد')+' <span class="pill '+(POST[p.status]||POST.draft)[1]+'">'+(POST[p.status]||POST.draft)[0]+'</span></h2>'+
+    '<div class="row2"><label class="f">المورّد<input id="po-sup" class="inp" list="po-sups" maxlength="60" value="'+esc(p.supplier||'')+'"'+(ro?' disabled':'')+'><datalist id="po-sups">'+sups.map(s=>'<option value="'+esc(s)+'">').join('')+'</datalist></label>'+
+    '<label class="f">واتساب المورّد<input id="po-ph" class="inp" type="tel" inputmode="tel" dir="ltr" maxlength="20" value="'+esc(p.phone||'')+'"'+(ro?' disabled':'')+'></label></div>'+
+    '<div class="list">'+(lines||'<div class="empty">ضيف خامات للأمر</div>')+'</div>'+
+    (ro?'':'<div class="row2"><label class="f">إضافة خامة<select id="po-add" class="inp"><option value="">اختار…</option>'+addOpts+'</select></label></div>')+
+    '<label class="f">ملاحظة<input id="po-note" class="inp" maxlength="150" value="'+esc(p.note||'')+'"'+(ro?' disabled':'')+'></label>'+
+    '<div class="sr big"><span>التكلفة التقديرية</span><b class="num" id="po-tot">'+egp(poTotal(p.lines))+'</b></div>'+
+    (p.status==='sent'?'<label class="f">المبلغ الفعلي (ج) <small>اللي اتدفع لما البضاعة وصلت</small><input id="po-act" class="inp num" type="number" inputmode="decimal" min="0" step="any" value="'+Math.round(poTotal(p.lines)||0)+'"></label>':'')+
+    (p.status==='received'?'<div class="fnote" style="background:var(--ok-bg);color:var(--ok)">اتسلّم'+(p.amount?' بمبلغ '+egp(n(p.amount)):'')+' واتسجّل في المصروفات.</div>':'')+
+    '<div class="err" id="po-err"></div><div class="actions">'+
+    (ro?'':'<button class="btn pri" data-sk="po-save">حفظ</button><button class="btn" data-sk="po-wa">واتساب</button><button class="btn" data-sk="po-copy">نسخ النص</button>')+
+    (p.status==='draft'&&p.id?'<button class="btn" data-sk="po-sent">علّم إنه اتبعت</button>':'')+(p.status==='sent'?'<button class="btn ok" data-sk="po-recv">استلمت</button>':'')+
+    '<button class="btn" data-act="close">قفل</button>'+(p.id&&!ro?'<button class="btn bad sm" data-sk="po-rm" style="margin-inline-start:auto">مسح</button>':'')+'</div>');
+}
+function poRead(){
+  const {$}=T();const p=PO.d;if(!p)return;
+  const s=$('#po-sup'),ph=$('#po-ph'),nt=$('#po-note');if(s)p.supplier=s.value.trim();if(ph)p.phone=ph.value.trim();if(nt)p.note=nt.value.trim();
+  document.querySelectorAll('[data-pl]').forEach(i=>{const l=p.lines[Number(i.dataset.pl)];if(l)l.qty=r3(n(i.value)*dispU(l.kind).f)});
+}
+async function poSave(status,extra){
+  const t=T();const {S,$,wr,toast,closeModal,uid}=t;poRead();const p=PO.d;if(!p)return false;
+  const err=m=>{const e=$('#po-err');if(e)e.textContent=m;return false};
+  p.lines=(p.lines||[]).filter(l=>n(l.qty)>0);
+  if(!p.lines.length)return err('ضيف خامة واحدة على الأقل بكمية');
+  const id=p.id||uid('po'),doc={supplier:p.supplier,phone:p.phone,status:status||p.status,lines:p.lines,note:p.note,date:p.date,created:p.created||Date.now()};
+  if(extra)Object.assign(doc,extra);
+  const b=S.db.batch();b.set(S.db.doc('purchase_orders/'+id),doc);
+  if(p.supplier&&p.phone){const sup=Object.assign({},K.cfg.sup||{});if(!sup[p.supplier]||sup[p.supplier].phone!==p.phone){sup[p.supplier]={phone:p.phone};b.set(S.db.doc('inv_cfg/main'),{sup},{merge:true});K.cfg.sup=sup}}
+  if(status==='received'&&extra&&n(extra.amount)>0)b.set(S.db.doc('expenses/'+uid('ex')),{date:todayK(),branch:((S.cfg&&S.cfg.branches)||[])[0]?S.cfg.branches[0].id:'',cat:'خامات ومشتريات',amount:r3(n(extra.amount)),supplier:p.supplier||'',note:'أمر شراء',from:'drawer',poId:id,by:(S.fbUser&&S.fbUser.email)||'',ts:firebase.firestore.FieldValue.serverTimestamp()});
+  if(await wr(()=>b.commit())){p.id=id;PO.list=null;return true}
+  return false;
+}
+function waLink(p){
+  let ph=String(p.phone||'').replace(/[^\d+]/g,'').replace(/^\+/,'');if(/^0\d{10}$/.test(ph))ph='20'+ph.slice(1);
+  return 'https://wa.me/'+ph+'?text='+encodeURIComponent(poText(p));
 }
 
 /* ---------- إجراءات المدير ---------- */
@@ -401,6 +592,24 @@ document.addEventListener('click',async e=>{
     case 'fixsave':await fixSave(el.dataset.id,el.dataset.u);break;
     case 'fixdel':await fixDel(el.dataset.id);break;
     case 'f':K.f=el.dataset.f;if(S.tab==='stock')$('#abody').innerHTML=tabStock();break;
+    case 'ct-start':CT.on=true;CT.vals={};CT.q='';redrawTab('count');break;
+    case 'ct-cancel':CT.on=false;CT.vals={};redrawTab('count');break;
+    case 'ct-review':ctReview();break;
+    case 'ct-save':await ctSave();break;
+    case 'ct-view':ctView(el.dataset.id);break;
+    case 'wm-prev':CT.wm=shiftMonth(CT.wm||curMonth(),-1);redrawTab('count');break;
+    case 'wm-next':{const m=shiftMonth(CT.wm||curMonth(),1);if(m<=curMonth()){CT.wm=m;redrawTab('count')}}break;
+    case 'wm-pick':T().pickMonth(CT.wm||curMonth(),m=>{CT.wm=m;redrawTab('count')});break;
+    case 'po-auto':await poAuto();break;
+    case 'po-new':poNew();break;
+    case 'po-open':poOpen(el.dataset.id);break;
+    case 'po-del':poRead();PO.d.lines.splice(Number(el.dataset.i),1);poModal();break;
+    case 'po-save':if(await poSave()){T().closeModal();T().toast('اتحفظ أمر الشراء');redrawTab('po')}break;
+    case 'po-sent':if(await poSave('sent')){T().closeModal();T().toast('اتعلّم إنه اتبعت');redrawTab('po')}break;
+    case 'po-wa':{poRead();const p=PO.d;if(p){p.lines=p.lines.filter(l=>n(l.qty)>0);if(await poSave()){window.open(waLink(p),'_blank','noopener');if(p.status==='draft')await poSave('sent');T().closeModal();redrawTab('po')}}}break;
+    case 'po-copy':{poRead();const tx=poText(PO.d);try{await navigator.clipboard.writeText(tx);T().toast('اتنسخ النص')}catch(e){T().toast('النسخ مش متاح هنا')}}break;
+    case 'po-recv':{const a=T().$('#po-act');const amt=a?n(a.value):0;if(await poSave('received',{amount:amt,recvAt:Date.now()})){T().closeModal();T().toast('اتسجّل الاستلام'+(amt>0?' والمصروف':''));redrawTab('po')}}break;
+    case 'po-rm':if(PO.d&&PO.d.id){const {S:SS,wr,toast,closeModal}=T();if(await wr(()=>SS.db.doc('purchase_orders/'+PO.d.id).delete())){PO.list=null;closeModal();toast('اتمسح');redrawTab('po')}}break;
     /* التابلت */
     case 'k-open':whoOpenK();break;
     case 'k-mode':KS.mode=el.dataset.m;KS.item=null;KS.q='';kDraw();break;
@@ -416,6 +625,9 @@ document.addEventListener('click',async e=>{
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-sk="open"]')){e.preventDefault();e.target.click()}});
 document.addEventListener('input',e=>{
   if(e.target.id==='stk-q'){K.q=e.target.value;const el=document.getElementById('stk-list');if(el)el.innerHTML=list()}
+  if(e.target.id==='ct-q'){CT.q=e.target.value;const el=document.getElementById('ct-list');if(el)el.innerHTML=ctList()}
+  if(e.target.dataset&&e.target.dataset.ct){const id=e.target.dataset.ct,g=itemOf(id);CT.vals[id]=e.target.value;const p=document.getElementById('cd-'+id);if(p&&g){const d=ctDiffTxt(g,e.target.value);p.textContent=d.t;p.className='pill '+d.c}const c=document.getElementById('ct-n');if(c)c.textContent=Object.keys(CT.vals).filter(k=>CT.vals[k]!=='').length}
+  if(e.target.dataset&&e.target.dataset.pl!=null&&e.target.dataset.pl!==''){poRead();const t=document.getElementById('po-tot');if(t&&PO.d)t.textContent=egp(poTotal(PO.d.lines))}
   if(e.target.id==='k-q'){KS.q=e.target.value;KS._focus=true;kDraw();KS._focus=false}
 });
 document.addEventListener('change',e=>{

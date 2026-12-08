@@ -218,7 +218,8 @@ function openIng(id,pre){
     '<div class="row2"><label class="f">وحدة الشراء<select id="i-unit" class="inp">'+BU[d.kind].map(u=>'<option value="'+u+'"'+(d.buyUnit===u?' selected':'')+'>'+UNITS[u].n+'</option>').join('')+'</select></label>'+
     '<label class="f">نسبة هالك ٪<input id="i-waste" class="inp num" type="number" inputmode="decimal" min="0" max="95" step="any" value="'+esc(d.waste||0)+'"><small>مثلاً قشر أو فاقد</small></label></div>'+
     '<div id="i-prev" class="fnote" style="background:var(--surface2);color:var(--ink)"></div>'+
-    '<label class="f">ملاحظة (مورّد، ماركة..)<input id="i-note" class="inp" value="'+esc(d.note||'')+'"></label>'+hist+
+    '<label class="f">المورّد (لأوامر الشراء)<input id="i-sup" class="inp" maxlength="60" value="'+esc(d.supplier||'')+'" autocomplete="off"></label>'+
+    '<label class="f">ملاحظة (ماركة..)<input id="i-note" class="inp" value="'+esc(d.note||'')+'"></label>'+hist+
     (g?'<div class="muted" style="font-size:.9rem">داخلة في '+used.length+' وصفة'+(used.length?': '+esc(used.slice(0,6).map(r=>r.name).join('، '))+(used.length>6?'...':''):'')+'</div>':'')+
     '<div class="err" id="i-err"></div><div class="actions"><button class="btn pri" data-ca="isave">حفظ</button><button class="btn" data-act="close">إلغاء</button>'+(g?'<button class="btn bad sm" data-ca="idel" style="margin-inline-start:auto">حذف</button>':'')+'</div>');
   ingPrev();
@@ -239,7 +240,7 @@ async function saveIng(){
   const id=old?old.id:t.uid('i');
   const hist=(old&&old.history?old.history.slice():[]);
   if(!old||old.buyPrice!==buyPrice||old.buyQty!==buyQty||old.buyUnit!==buyUnit){if(buyPrice>0)hist.push({t:Date.now(),p:buyPrice,q:buyQty,u:buyUnit})}
-  const data={name,kind,buyUnit,buyQty,buyPrice,waste,note:$('#i-note').value.trim(),history:hist.slice(-12),updatedAt:Date.now()};
+  const data={name,kind,buyUnit,buyQty,buyPrice,waste,note:$('#i-note').value.trim(),supplier:($('#i-sup')?$('#i-sup').value.trim():''),history:hist.slice(-12),updatedAt:Date.now()};
   if(old&&old.seed&&buyPrice>0)data.seed=false;
   const b=S.db.batch();b.set(S.db.doc('ingredients/'+id),data);
   if(old&&old.name!==name){ // الاسم اتغيّر: حدّث كتاب الوصفات
