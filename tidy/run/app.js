@@ -43,7 +43,7 @@ const S={db:null,auth:null,fbUser:null,isAdmin:false,alerts:[],sent:new Set(),cf
 try{const b=localStorage.getItem('tidyrun.branch');if(b)S.branch=b}catch(e){}
 (function(){
   const H=location.hash.replace('#','');let M=(H==='me'||H==='order'||H==='factory'||H==='recipes'||H==='manager')?H:null;
-  try{if(H==='home')localStorage.removeItem('tidyrun.mode');else if(M)localStorage.setItem('tidyrun.mode',M);else M=localStorage.getItem('tidyrun.mode')}catch(e){}
+  try{if(H==='home')localStorage.removeItem('tidyrun.mode');else if(M==='manager'){}else if(M)localStorage.setItem('tidyrun.mode',M);else{M=localStorage.getItem('tidyrun.mode');if(M==='manager'){M=null;localStorage.removeItem('tidyrun.mode')}}}catch(e){}
   S.meMode=(M==='me');S.mgr=(M==='manager');
   if(M==='order'||M==='factory'||M==='recipes')S.view=M;
 })();
