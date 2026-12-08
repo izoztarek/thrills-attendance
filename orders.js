@@ -146,7 +146,7 @@ function fillFlavors(){
   const list=c.items.filter(f=>!q||norm(f.name).includes(q));
   el.innerHTML=list.length?list.map(f=>'<div class="fr"><b>'+esc(f.name)+'</b>'+optsOf(f).map(s=>{
     const n=O.cart[keyOf(f.id,s)]||0,lb=lblOf(s);
-    return '<div class="stp'+(n?' on':'')+'" id="st-'+esc(f.id)+'-'+s+'">'+(lb?'<small>'+lb+'</small>':'')+'<button data-oa="bump" data-f="'+esc(f.id)+'" data-s="'+s+'" data-d="-1" aria-label="نقص '+lb+' '+esc(f.name)+'">−</button><output>'+n+'</output><button data-oa="bump" data-f="'+esc(f.id)+'" data-s="'+s+'" data-d="1" aria-label="زوّد '+lb+' '+esc(f.name)+'">+</button></div>'}).join('')+'</div>').join(''):'<div class="empty">مفيش صنف بالاسم ده</div>';
+    return '<div class="qstp'+(n?' on':'')+'" id="st-'+esc(f.id)+'-'+s+'">'+(lb?'<small>'+lb+'</small>':'')+'<button data-oa="bump" data-f="'+esc(f.id)+'" data-s="'+s+'" data-d="-1" aria-label="نقص '+lb+' '+esc(f.name)+'">−</button><output>'+n+'</output><button data-oa="bump" data-f="'+esc(f.id)+'" data-s="'+s+'" data-d="1" aria-label="زوّد '+lb+' '+esc(f.name)+'">+</button></div>'}).join('')+'</div>').join(''):'<div class="empty">مفيش صنف بالاسم ده</div>';
   cartBar();
 }
 function cartBar(){
