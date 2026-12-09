@@ -219,7 +219,6 @@ function fixModal(batchId){
 
 /* ---------- كتابة (مشتركة بين المدير والتابلت) ---------- */
 const who=()=>{const t=T(),S=t.S;if(KS.staffId&&S.view!=='admin')return {byId:KS.staffId,byName:KS.name};return {byId:'admin',byName:'المدير'}};
-const batchesNow=()=>K.kb||K.batches;
 async function doRecv(g,qty,exp,w){
   const t=T();const {S,wr,uid}=t;
   const bid=uid('b'),ts=firebase.firestore.FieldValue.serverTimestamp(),b=S.db.batch();

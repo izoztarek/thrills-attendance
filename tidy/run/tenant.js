@@ -8,6 +8,11 @@ try{if(tid)localStorage.setItem('tidy.tid',tid);else tid=localStorage.getItem('t
 if(!tid||!/^[A-Za-z0-9]{10,40}$/.test(tid)){location.replace('../app/');window.TIDY=null;return}
 var PLANS={Starter:{att:1,pay:1,exp:1,inv:0,po:0,acc:0,cmp:0},Pro:{att:1,pay:1,exp:1,inv:1,po:1,acc:0,cmp:0},Business:{att:1,pay:1,exp:1,inv:1,po:1,acc:1,cmp:1}};
 var TABMOD={today:'att',report:'att',staff:'att',ledger:'att',alerts:'att',orders:'po',oset:'po',stock:'inv',count:'inv',expiry:'inv',moves:'inv',ings:'inv',recs:'inv',calc:'inv',po:'po',payroll:'pay',payset:'pay',exps:'exp',pnl:'exp',acc:'acc'};
+/* manifest ديناميكي: start_url فيه معرّف المحل، عشان التابلت اللي اتثبّت على الشاشة الرئيسية يفتح على نفس المحل */
+try{var ml=document.querySelector('link[rel=manifest]');if(ml){var base=location.origin+location.pathname.replace(/[^\/]*$/,'');
+  var mf={name:'Tidy',short_name:'Tidy',description:'تطبيق المحل على Tidy',lang:'ar',dir:'rtl',start_url:location.pathname+'?t='+encodeURIComponent(tid),scope:base,display:'standalone',background_color:'#FCF6EC',theme_color:'#FCF6EC',
+    icons:[{src:base+'icon-192.png',sizes:'192x192',type:'image/png'},{src:base+'icon-512.png',sizes:'512x512',type:'image/png'},{src:base+'icon-maskable-512.png',sizes:'512x512',type:'image/png',purpose:'maskable'}]};
+  ml.href=URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/manifest+json'}))}}catch(e){}
 var stl=document.createElement('style');stl.textContent='@media (max-width:820px){.tidy-acct{display:none!important}}:root{--tb:calc(12px + env(safe-area-inset-bottom,0px))}@media (max-width:899px){:root{--tb:calc(84px + env(safe-area-inset-bottom,0px))}}';document.head.appendChild(stl);
 var TD=window.TIDY={tid:tid,tenant:null,unsub:null,onChange:null};
 function ms(v){return v&&v.toMillis?v.toMillis():(typeof v==='number'?v:0)}

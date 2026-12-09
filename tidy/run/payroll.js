@@ -26,7 +26,8 @@ function compute(st,pay,recs,items,cfg,month,env){
   const its=items.filter(i=>i.staffId===st.id&&i.month===month);
   const coverIn=items.filter(i=>i.type==='cover'&&i.month===month&&i.coverId===st.id);   // اللي غطّى
   const coverOut=items.filter(i=>i.type==='cover'&&i.month===month&&i.lateId===st.id);   // المتأخر
-  const created=st.createdAt?env.dkey(st.createdAt):'0000-00-00';
+  const startK=pay&&/^\d{4}-\d{2}-\d{2}$/.test(pay.start||'')?pay.start:null;   // تاريخ بداية الشغل (اختياري): قبله مفيش غياب والمرتب بيتناسب
+  const created=startK||(st.createdAt?env.dkey(st.createdAt):'0000-00-00');
   const days=[],lines=[],warns=[],leaves=[],forgot=[];
   const L=(k,label,cents,date)=>{if(cents)lines.push({k,label,c:cents,date:date||null})};
   let k=from;
@@ -74,7 +75,10 @@ function compute(st,pay,recs,items,cfg,month,env){
   });
   coverIn.forEach(i=>L('cover','غطّى مكان زميل '+n(i.hours)+' ساعة',c100(n(i.hours)*hour*cfg.otRate),i.date));
   coverOut.forEach(i=>L('cover','اتغطّى مكانه '+n(i.hours)+' ساعة',-c100(n(i.hours)*(i.rate||hour)*cfg.otRate),i.date));
-  const base=c100(salary);let net=base;lines.forEach(l=>{net+=l.c});
+  const dim=days.length,pre=startK?days.filter(d=>d.k<startK).length:0;
+  if(pre>0&&pre<dim)warns.push('بدأ الشغل يوم '+startK.slice(8)+': المرتب اتحسب على '+(dim-pre)+' يوم من '+dim);
+  else if(!startK&&st.createdAt&&env.dkey(st.createdAt)>from&&env.dkey(st.createdAt)<=to)warns.push('اتضاف للنظام يوم '+env.dkey(st.createdAt).slice(8)+'. لو بدأ الشغل يومها حدد "بداية الشغل" في إعدادات المرتبات عشان المرتب يتناسب');
+  const base=c100(pre>0&&pre<dim?salary*(dim-pre)/dim:salary);let net=base;lines.forEach(l=>{net+=l.c});
   const sum=ks=>lines.filter(l=>ks.indexOf(l.k)>=0).reduce((a,l)=>a+l.c,0);
   if(salary>0&&net<0)warns.push('الصافي سالب');
   return {id:st.id,name:st.name,branch:st.branch,salary,base,day:c100(day),hour:c100(hour),days,lines,warns,net,
@@ -259,10 +263,10 @@ function tabSet(){
   return '<h2 style="font-size:1.3rem">المرتبات والقواعد</h2>'+
     '<section class="sec"><h3>مرتب كل موظف (شهري)</h3><small class="muted">المرتبات دي ما بتظهرش غير ليك.</small><div class="list">'+
     (list.length?list.map(s=>'<div class="item"><div class="who"><span class="av">'+esc(Array.from(s.name)[0]||'؟')+'</span><div><b>'+esc(s.name)+'</b><small>'+esc(T().brName(s.branch))+'</small></div></div>'+
-      '<input class="inp num" style="width:130px" type="number" inputmode="decimal" min="0" step="any" placeholder="المرتب" data-psal="'+esc(s.id)+'" value="'+((P.pay[s.id]&&P.pay[s.id].salary)||'')+'" aria-label="مرتب '+esc(s.name)+'"></div>').join(''):'<div class="empty">ضيف موظفين الأول.</div>')+'</div></section>'+
+      '<div class="psal"><input class="inp num" type="number" inputmode="decimal" min="0" step="any" placeholder="المرتب" data-psal="'+esc(s.id)+'" value="'+((P.pay[s.id]&&P.pay[s.id].salary)||'')+'" aria-label="مرتب '+esc(s.name)+'"><label class="pstart">بداية الشغل<input class="inp" type="date" data-pstart="'+esc(s.id)+'" value="'+esc((P.pay[s.id]&&P.pay[s.id].start)||'')+'" aria-label="بداية شغل '+esc(s.name)+'"></label></div></div>').join(''):'<div class="empty">ضيف موظفين الأول.</div>')+'</div></section>'+
     '<section class="sec"><h3>قواعد الحساب</h3>'+
     '<div class="row2">'+f('divisor','أيام الشهر لحساب قيمة اليوم','المرتب ÷ الرقم ده = قيمة اليوم. ساعة الوردية من الإعدادات.')+f('payDay','يوم صرف المرتب في الشهر','')+'</div>'+
-    '<div class="row2">'+f('grace','سماح التأخير (دقيقة)','لحد كده مش بيتحسب تأخير.')+f('halfAfter','التأخير اللي بعده خصم (دقيقة)','بين السماح وهنا بيتسجّل تأخير من غير خصم. سيبه 0 لو الخصم يبدأ بعد السماح على طول.')+f('fullAfter','التأخير اللي بعده يوم كامل (دقيقة)','أكتر من كده يتخصم يوم كامل.')+'</div>'+
+    '<div class="row2">'+f('grace','سماح التأخير للمرتبات (دقيقة)','لحد كده مش بيتحسب تأخير في المرتب. ده منفصل عن "فترة السماح" في إعدادات الحضور (اللي بتحدد ظهور "متأخر" على الشاشة).')+f('halfAfter','التأخير اللي بعده خصم (دقيقة)','بين السماح وهنا بيتسجّل تأخير من غير خصم. سيبه 0 لو الخصم يبدأ بعد السماح على طول.')+f('fullAfter','التأخير اللي بعده يوم كامل (دقيقة)','أكتر من كده يتخصم يوم كامل.')+'</div>'+
     '<div class="row2">'+f('lateHalf','خصم التأخير العادي (يوم)','بعد السماح وقبل الحد الأعلى.')+f('lateFull','خصم التأخير الكبير (يوم)','')+'</div>'+
     '<div class="row2">'+f('absentDays','خصم الغياب بدون إذن (أيام)','')+f('leavesMax','الإجازات بإذن المسموحة في الشهر','')+'</div>'+
     '<div class="row2">'+f('forgotFree','نسيان الانصراف: عدد التحذيرات في الشهر','بعدها كل مرة يتخصم.')+f('forgotDays','خصم كل مرة بعد التحذيرات (يوم)','')+'</div>'+
@@ -340,7 +344,10 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-pa="det"]')){e.preventDefault();e.target.click()}});
 document.addEventListener('change',async e=>{
-  const x=e.target;if(!x||!x.dataset||!x.dataset.psal)return;const t=T();
+  const x=e.target;if(!x||!x.dataset)return;const t=T();
+  if(x.dataset.pstart){const id=x.dataset.pstart,v=x.value||null;
+    if(await t.wr(()=>t.S.db.doc('pay/'+id).set({start:v,updatedAt:Date.now()},{merge:true})))t.toast('اتحفظ');return}
+  if(!x.dataset.psal)return;
   const v=n(x.value);const id=x.dataset.psal;
   if(await t.wr(()=>t.S.db.doc('pay/'+id).set({salary:v,updatedAt:Date.now()},{merge:true})))t.toast('اتحفظ');
 });

@@ -243,8 +243,6 @@ label.f small{font-weight:400}
 .acf .xr select{flex:1 1 150px;width:auto}
 .acf .xr .xa{flex:0 1 110px;width:110px}
 .acf .xr input:not(.xa){flex:1 1 160px;width:auto}
-.filebtn{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
-.mname{align-self:center;font-family:var(--f-display);font-size:1.2rem}
 .btn.lg{width:100%;min-height:54px;font-size:1.1rem;margin-bottom:8px}
 
 /* kiosk dock */
@@ -988,3 +986,19 @@ body.adm{margin:0}
   .rep-tbl thead th{position:static}
   @page{size:A4 landscape;margin:12mm}
 }
+
+/* تنبيه ساعة الجهاز */
+#skewbar{position:fixed;top:0;inset-inline:0;z-index:300;background:var(--bad-bg,#F8B9B2);color:#7A1F14;border-bottom:2.5px solid var(--ink,#1B1416);padding:10px 16px;text-align:center;font-weight:600;font-size:.95rem}
+
+/* مراجعة ديسمبر: التنقل السفلي واسم مختصر، تلميح تمرير، أهداف لمس، شريط الاشتراك */
+.nv i{font-style:normal}.nv i.sh{display:none}
+@media (max-width:899px){
+  .nv i.lg{display:none}.nv i.sh{display:inline}
+  .nv span{white-space:nowrap}
+  .subtabs{-webkit-mask-image:linear-gradient(to right,transparent 0,#000 26px);mask-image:linear-gradient(to right,transparent 0,#000 26px)}
+  [dir=ltr] .subtabs,html[lang=en] .subtabs{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 26px);mask-image:linear-gradient(to left,transparent 0,#000 26px)}
+  #tidybar{inset-inline:0!important;bottom:calc(72px + env(safe-area-inset-bottom,0px))!important;border-radius:0!important;border-width:2px 0 0!important;box-shadow:none!important;text-align:center;padding:6px 12px!important;font-size:12px!important}
+}
+.sec input[type=checkbox],.f input[type=checkbox]{width:24px;height:24px}
+.psal{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.psal .inp{width:130px}.psal .pstart{display:flex;flex-direction:column;gap:2px;font-size:.75rem;color:var(--muted)}.psal .pstart .inp{width:150px}

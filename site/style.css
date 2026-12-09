@@ -65,3 +65,4 @@ button,a,label,input,select,textarea,summary,[role=button],[data-a]{touch-action
 img,svg{-webkit-user-drag:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 :focus-visible{outline:3px solid var(--coral,#F28C82);outline-offset:2px}
+.ft a:not(.btn){display:inline-block;padding:10px 4px}

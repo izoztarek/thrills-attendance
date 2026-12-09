@@ -37,7 +37,7 @@ function lateOf(inMs,start,grace){
   return b>grace?Math.round(b):0;
 }
 
-const S={db:null,auth:null,fbUser:null,isAdmin:false,alerts:[],sent:new Set(),cfgErr:'',cfg:null,staff:[],swapreqs:[],pub:{},att:[],attFrom:'',dayCache:{},
+const S={closed:new Set(),db:null,auth:null,fbUser:null,isAdmin:false,alerts:[],sent:new Set(),cfgErr:'',cfg:null,staff:[],swapreqs:[],pub:{},att:[],attFrom:'',dayCache:{},
   loaded:{cfg:false,staff:false,att:false},view:'kiosk',tab:'today',branch:'all',search:'',
   adm:{until:0,keep:false,date:dkey(Date.now()),branch:'all'},rep:{from:'',to:'',branch:'all',recs:null,loading:false},draft:null,today:dkey(Date.now())};
 try{const b=localStorage.getItem('tidyrun.branch');if(b)S.branch=b}catch(e){}
@@ -142,7 +142,7 @@ function dk(k,ic,label){return '<button class="dk" '+DKA[k]+'><svg viewBox="0 0 
 
 const SI={card:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h3"/>',globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/>',att:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',ord:'<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/>',cost:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2V5zM4 19a2 2 0 012-2h13"/>',inv:'<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v9"/>',home:'<path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/>',pay:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',acct:'<path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>',cfg:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3h0a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h0a1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8v0a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',swap:'<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',rec:'<path d="M9 5h10v16H5V5h2M9 3h6v4H9zM9 12h6M9 16h4"/>',out:'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>'};
 const svgI=(k,n)=>'<svg viewBox="0 0 24 24" width="'+(n||20)+'" height="'+(n||20)+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+SI[k]+'</svg>';
-const MORE=['ledger','alerts','expiry','moves','calc','payset','pnl'];
+const MORE=['ledger','alerts','moves','calc'];
 function subTabs(sec){
   const day=sec[2].filter(t=>MORE.indexOf(t)<0),more=sec[2].filter(t=>MORE.indexOf(t)>=0);
   const open=S.moreOpen===sec[0]||more.indexOf(S.tab)>=0;
@@ -150,8 +150,9 @@ function subTabs(sec){
   if(!more.length)return '<div class="chips subtabs" role="tablist">'+sec[2].map(chip).join('')+'</div>';
   return '<div class="chips subtabs" role="tablist">'+day.map(chip).join('')+'<button class="chip" data-act="more" data-s="'+sec[0]+'" aria-expanded="'+open+'">المزيد '+(open?'▴':'▾')+'</button></div>'+(open?'<div class="chips subtabs more">'+more.map(chip).join('')+'</div>':'');
 }
+const NVSHORT={'المخزون والتكلفة':'المخزون'};
 function adminShell(sec){
-  const nav=SECT_().map(x=>'<button class="nv" role="tab" data-act="tab" data-t="'+x[2][0]+'" aria-selected="'+(x===sec)+'">'+svgI(x[0])+'<span>'+x[1]+(x[2].every(isLocked)?' 🔒':'')+'</span></button>').join('');
+  const nav=SECT_().map(x=>'<button class="nv" role="tab" data-act="tab" data-t="'+x[2][0]+'" aria-selected="'+(x===sec)+'">'+svgI(x[0])+'<span>'+(NVSHORT[x[1]]?'<i class="lg">'+x[1]+'</i><i class="sh">'+NVSHORT[x[1]]+'</i>':x[1])+(x[2].every(isLocked)?' 🔒':'')+'</span></button>').join('');
   return '<div class="shell"><aside class="side"><div class="side-brand">'+lockup()+'<small>لوحة المدير</small></div>'+
     '<nav class="side-nav" role="tablist" aria-label="الأقسام">'+nav+'</nav>'+
     '<div class="side-foot">'+(window.TIDY?'<a class="nv tidy-acct" href="../app/?tab=bill">'+svgI('card')+'<span>حسابي والاشتراك</span></a>':'')+
@@ -171,7 +172,7 @@ const swapOf=(st,k)=>{if(!st)return null;const w=st.swaps&&st.swaps[k];if(w)retu
   return r.aId===st.id?{shift:r.aNew.shift,off:r.aNew.off,with:r.bName,withId:r.bId,req:r.id}:{shift:r.bNew.shift,off:r.bNew.off,with:r.aName,withId:r.aId,req:r.id}};
 const shiftIdOn=(st,k)=>{const w=swapOf(st,k);return w?(w.shift||null):(st.shift||null)};
 const shiftOn=(st,k)=>shiftAt(shiftIdOn(st,k),k);
-const isOffOn=(st,k)=>{const w=swapOf(st,k);return w?!!w.off:st.dayOff===fromKey(k).getDay()};
+const isOffOn=(st,k)=>{if(S.closed&&S.closed.has(k))return true;const w=swapOf(st,k);return w?!!w.off:st.dayOff===fromKey(k).getDay()};
 const shiftPassed=st=>{const sh=shiftOn(st,S.today);if(!sh)return true;return Date.now()>atTime(S.today,sh.start)+(S.cfg.grace||0)*60000};
 const devBranch=st=>S.branch!=='all'?S.branch:st.branch;
 
@@ -400,9 +401,24 @@ function swapAsk(st,own,alt){
   $('#sa-yes').onclick=()=>{closeModal();punchIn(st,alt,true)};
   $('#sa-no').onclick=()=>{closeModal();punchIn(st,own,false)};
 }
+/* ---------- ساعة الجهاز: لو متقدمة أكتر من دقيقتين السيرفر بيرفض البصمة، فنكتشف الفرق من تاريخ استجابة الموقع ونبلّغ بوضوح ---------- */
+async function checkSkew(){
+  try{const t0=Date.now(),r=await fetch(location.pathname+'?_='+t0,{method:'HEAD',cache:'no-store'}),d=r.headers.get('Date'),t1=Date.now();
+    if(!d)return;const srv=new Date(d).getTime();if(!isFinite(srv))return;
+    S.skew=Math.round(t1-(srv+(t1-t0)/2));skewBar();
+  }catch(e){}
+}
+function skewBar(){
+  let b=document.getElementById('skewbar');const m=Math.round(Math.abs(S.skew||0)/60000);
+  if(!S.skew||Math.abs(S.skew)<90000){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='skewbar';b.setAttribute('role','alert');document.body.appendChild(b)}
+  b.textContent='ساعة الجهاز '+(S.skew>0?'متقدمة':'متأخرة')+' حوالي '+m+' دقيقة. ظبطها من إعدادات الجهاز (التاريخ والوقت تلقائي) وإلا البصمات ممكن تترفض أو تتسجل غلط.';
+}
 let punching=false;
 async function punchIn(st,sh,swapped){
-  if(punching)return;punching=true;setTimeout(()=>{punching=false},4000);
+  if(punching)return;
+  if(S.skew>110000){toast('ساعة الجهاز متقدمة '+Math.round(S.skew/60000)+' دقيقة. ظبطها الأول وبعدين بصّم.');return}
+  punching=true;setTimeout(()=>{punching=false},4000);
   const inAt=Date.now(),start=sh?sh.start:null;
   const rec={staffId:st.id,name:st.name,branch:devBranch(st),date:dkey(inAt),inAt,outAt:null,shiftId:sh?sh.id:null,shiftStart:start,lateMin:lateOf(inAt,start,S.cfg.grace||0),manual:false,ts:firebase.firestore.FieldValue.serverTimestamp()};
   const ref=S.db.doc('attendance/'+st.id+'_'+(Math.floor(inAt/300000)*300000));/* نفس الدوا ٥ دقايق = نفس المستند، فمستحيل يتكرر الحضور */
@@ -1107,7 +1123,19 @@ function cfgForm(setup){
       '<label class="f">الباسورد (8 حروف أو أكتر)<input class="inp" type="password" dir="ltr" autocomplete="new-password" data-k="pw" value="'+esc(d.pw)+'"></label>'+
       '<label class="f">أكّد الباسورد<input class="inp" type="password" dir="ltr" autocomplete="new-password" data-k="pw2" value="'+esc(d.pw2)+'"></label></section>':
     '<section class="sec"><h3>حساب المدير</h3><small>داخل بـ <b dir="ltr">'+esc(S.fbUser&&S.fbUser.email||'')+'</b></small><div class="actions"><button class="btn sm" data-act="reset-pw">ابعتلي لينك تغيير الباسورد</button></div></section>')+
-    '<div class="err" id="c-err"></div><div class="actions"><button class="btn pri" data-act="cfg-save" id="c-save">'+(setup?'ابدأ':'حفظ الإعدادات')+'</button></div>';
+    (setup?'':closedSec())+'<div class="err" id="c-err"></div><div class="actions"><button class="btn pri" data-act="cfg-save" id="c-save">'+(setup?'ابدأ':'حفظ الإعدادات')+'</button></div>';
+}
+function closedInner(){
+  const today=dkey(Date.now()),from=addDays(today,-45),list=[...S.closed].filter(k=>k>=from).sort();
+  return (list.length?'<div class="list">'+list.map(k=>'<div class="item"><div class="who"><div><b>'+esc(fmtDateY(k))+'</b><small>'+(k>=today?'جاي':'فات')+'</small></div></div><button class="btn sm" data-act="cl-del" data-d="'+esc(k)+'">شيل</button></div>').join('')+'</div>':'<div class="empty">مفيش أيام مقفولة.</div>');
+}
+function closedSec(){
+  return '<section class="sec"><h3>أيام إغلاق المحل (عيد، تجديد...)</h3><small class="muted">اليوم المقفول بيتحسب إجازة لكل الموظفين: مفيش غياب ولا خصم ولا تنبيهات. لو حد اشتغل فيه بيتسجّل حضوره عادي.</small>'+
+    '<div class="row2" style="margin-top:8px"><label class="f">اليوم<input class="inp" type="date" id="cl-d" aria-label="يوم الإغلاق"></label><div class="actions" style="align-self:end"><button class="btn" data-act="cl-add">قفل اليوم ده</button></div></div>'+
+    '<div id="closedbox">'+closedInner()+'</div></section>';
+}
+async function closedSave(next,msg){
+  if(await wr(()=>S.db.doc('config/closed').set({days:[...next].sort(),updatedAt:Date.now()}))){S.closed=next;inval('att');const b=$('#closedbox');if(b)b.innerHTML=closedInner();toast(msg)}
 }
 function setupHTML(){return '<main class="panel">'+tidyMark()+'<h2>إعداد أولي</h2><p class="muted" style="margin:0">خطوة واحدة بس. بعدها تضيف الموظفين من لوحة المدير.</p>'+cfgForm(true)+'</main>'}
 function tabSettings(){if(!S.draft)S.draft=newDraft(S.cfg);return (window.TIDY?'<section class="sec"><h3>حسابي والاشتراك</h3><small class="muted">الباقة والدفع وتجديد الاشتراك.</small><div class="actions"><a class="btn" href="../app/?tab=bill">فتح صفحة الاشتراك</a></div></section>':'')+cfgForm(false)+(window.ThrillsSetup?window.ThrillsSetup.button():'')+(window.ThrillsLeads?window.ThrillsLeads.button():'')+(window.ThrillsX?window.ThrillsX.backupBox():'')}
@@ -1177,6 +1205,9 @@ document.addEventListener('click',async e=>{
     case 'd-next':S.adm.date=addDays(S.adm.date,1);adminBody();break;
     case 'd-today':S.adm.date=S.today;adminBody();break;
     case 'rec-new':recModal(null,t.dataset.staff);break;
+    case 'cl-add':{const v=($('#cl-d')||{}).value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v)){toast('اختار اليوم الأول');break}
+      const nx=new Set(S.closed);nx.add(v);await closedSave(nx,'اتقفل اليوم ده');break}
+    case 'cl-del':{const nx=new Set(S.closed);nx.delete(t.dataset.d);await closedSave(nx,'اتشال');break}
     case 'swap-open':swapModal();break;
     case 'sw-mode':SW.mode=t.dataset.m;swapModal(true);break;
     case 'solo-go':await soloGo();break;
@@ -1241,10 +1272,11 @@ async function boot(){
   S.db.doc('config/main').onSnapshot(s=>{S.cfg=s.exists?s.data():null;S.loaded.cfg=true;S.cfgErr='';
     if(S.view==='admin'&&S.tab==='settings'&&S.cfg&&$('#abody'))return;
     render()},e=>{S.loaded.cfg=true;S.cfgErr=(e&&e.code==='permission-denied')?'مفيش صلاحية قراءة. لازم تنشر قواعد Firestore (ملف firestore.rules) من خطوات README.':'مفيش اتصال بقاعدة البيانات. اتأكد من النت.';render()});
+  S.db.doc('config/closed').onSnapshot(s=>{S.closed=new Set((s.exists&&s.data().days)||[]);inval('att');if(S.view==='admin'&&S.tab==='settings'&&$('#closedbox'))$('#closedbox').innerHTML=closedInner()},()=>{});
   S.db.collection('staff').onSnapshot(q=>{S.staff=mapDocs(q);S.loaded.staff=true;inval('staff')},()=>{});
   S.db.collection('swapreqs').where('date','>=',addDays(dkey(Date.now()),-62)).onSnapshot(q=>{S.swapreqs=mapDocs(q);inval('att');inval('swapreqs')},()=>{});
   S.db.collection('pub').onSnapshot(q=>{S.pub={};q.docs.forEach(d=>{S.pub[d.id]=d.data()});if(S.view==='kiosk'||S.view==='me')render();else inval('pub')},()=>{});
-  subAtt();
+  subAtt();checkSkew();setInterval(checkSkew,30*60000);
   window.addEventListener('offline',()=>toast('مفيش نت دلوقتي. البصمات هتتسجل على الجهاز وتترفع لوحدها أول ما النت يرجع.'));
   window.addEventListener('online',()=>toast('النت رجع. بيرفع البصمات اللي كانت مستنية.'));
   setInterval(tick,5000);
