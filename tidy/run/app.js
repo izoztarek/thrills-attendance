@@ -710,7 +710,7 @@ function tabToday(){
     '<div class="list">'+(rows.length?rows.map(x=>{
       const st=x.st,rr=x.rs[0],sh=(rr&&shiftAt(rr.shiftId,k))||shiftOn(st,k),swNote=rr&&rr.shiftId&&rr.shiftId!==shiftIdOn(st,k)?'بدّل الشيفت':'';
       return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><b>'+esc(st.name)+'</b><small>'+
-        esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):'',swapOf(st,k)?'تبديل مع '+swapOf(st,k).with:'',swNote].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
+        esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):'',swapOf(st,k)?(swapOf(st,k).solo?'شيفت متغيّر لليوم':'تبديل مع '+swapOf(st,k).with):'',swNote].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
         (x.rs.length?x.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):(Date.now()-r.inAt>=OPEN_MAX?'<span class="pill bad">نسي الانصراف</span> <button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفله</button>':'لسه'))+'</span>'+(r.forgotOut?'<span class="pill warn">نسي الانصراف</span>':'')+
           (r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+(r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+
           (r.manual?'<small>(يدوي)</small>':'')+clockFlag(r)+'<button class="btn sm" data-act="rec-edit" data-id="'+esc(r.id)+'">تعديل</button></div>').join(''):
@@ -911,21 +911,38 @@ function bulkModal(){
 }
 
 /* shift swap */
-const SW={d:'',a:'',b:''};
+const SW={d:'',a:'',b:'',mode:'pair',to:'',d2:''};
 const swTxt=(st,k)=>isOffOn(st,k)?'إجازة':(shiftOn(st,k)?shiftOn(st,k).name+' '+fmtHM(shiftOn(st,k).start):'من غير شيفت');
 function swapPairs(){
   const seen={},out=[];
   S.staff.forEach(s=>Object.keys(s.swaps||{}).forEach(k=>{
-    if(k<S.today)return;const w=s.swaps[k],id=k+'|'+[s.id,w.withId].sort().join('|');
+    if(k<S.today||s.swaps[k].solo)return;const w=s.swaps[k],id=k+'|'+[s.id,w.withId].sort().join('|');
     if(seen[id])return;seen[id]=1;out.push({k,a:s.id,b:w.withId,an:s.name,bn:w.with})}));
   return out.sort((x,y)=>x.k<y.k?-1:1);
 }
+function soloList(){
+  const out=[];S.staff.forEach(s=>Object.keys(s.swaps||{}).forEach(k=>{if(k>=S.today&&s.swaps[k].solo)out.push({k,id:s.id,n:s.name,w:s.swaps[k]})}));
+  return out.sort((x,y)=>x.k<y.k?-1:x.k>y.k?1:x.n.localeCompare(y.n,'ar'));
+}
+const soloTargets=()=>(S.cfg.shifts||[]).map(s=>({v:s.id,t:'شيفت '+s.name+' من '+fmtHM(s.start)})).concat([{v:'off',t:'إجازة (مش هييجي)'}]);
+function soloPreview(){
+  const A=S.staff.find(x=>x.id===SW.a);if(!A||!SW.to||!SW.d)return '<small>اختار الموظف والتاريخ والشيفت الجديد.</small>';
+  const to=SW.to==='off'?'إجازة':(()=>{const sh=shiftAt(SW.to,SW.d);return sh?sh.name+' '+fmtHM(sh.start):'؟'})();
+  const n=soloDays().length;
+  return '<div class="sec" style="padding:12px"><div><b>'+esc(A.name)+'</b>: '+esc(swTxt(A,SW.d))+' ← <b>'+esc(to)+'</b>'+(n>1?' <small>(×'+n+' يوم)</small>':'')+'</div></div>';
+}
+function soloDays(){
+  const from=SW.d,to=(SW.d2&&SW.d2>=SW.d)?SW.d2:SW.d,out=[];
+  for(let k=from,g=0;k<=to&&g<14;k=addDays(k,1),g++)out.push(k);
+  return out;
+}
 function swapModal(keep){
-  if(!keep){SW.d=S.adm.date<S.today?S.today:S.adm.date;SW.a='';SW.b=''}
+  if(!keep){SW.d=S.adm.date<S.today?S.today:S.adm.date;SW.a='';SW.b='';SW.to='';SW.d2=''}
+  if(SW.mode==='solo')return soloModal();
   const act=S.staff.filter(s=>s.active!==false).sort((x,y)=>x.name.localeCompare(y.name,'ar'));
   const opts=sel=>'<option value="">اختار موظف</option>'+act.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===sel?' selected':'')+(swapOf(s,SW.d)?' disabled':'')+'>'+esc(s.name)+(brName(s.branch)?' ('+esc(brName(s.branch))+')':'')+' - '+esc(swTxt(s,SW.d))+(swapOf(s,SW.d)?' · متبدّل':'')+'</option>').join('');
   const pairs=swapPairs();
-  openModal('<h2>تبديل شيفت</h2><label class="f">اليوم<input id="sw-d" class="inp" type="date" min="'+S.today+'" value="'+esc(SW.d)+'"></label>'+
+  openModal('<h2>تبديل شيفت</h2>'+swapModeChips()+'<label class="f">اليوم<input id="sw-d" class="inp" type="date" min="'+S.today+'" value="'+esc(SW.d)+'"></label>'+
     '<label class="f">الموظف الأول<select id="sw-a" class="inp">'+opts(SW.a)+'</select></label>'+
     '<label class="f">الموظف التاني<select id="sw-b" class="inp">'+opts(SW.b)+'</select></label>'+
     '<div id="sw-prev">'+swapPreview()+'</div><div class="err" id="sw-err"></div>'+
@@ -943,6 +960,54 @@ function swapPreview(){
   if(!A||!B)return '<small>اختار الموظفين والتاريخ.</small>';
   if(A.id===B.id)return '<span class="pill bad">اختار موظفين مختلفين</span>';
   return '<div class="sec" style="padding:12px"><div><b>'+esc(A.name)+'</b>: '+esc(swTxt(A,SW.d))+' ← <b>'+esc(swTxt(B,SW.d))+'</b></div><div><b>'+esc(B.name)+'</b>: '+esc(swTxt(B,SW.d))+' ← <b>'+esc(swTxt(A,SW.d))+'</b></div></div>';
+}
+function swapModeChips(){
+  return '<div class="chips"><button class="chip" data-act="sw-mode" data-m="pair" aria-pressed="'+(SW.mode==='pair')+'">تبديل مع زميل</button><button class="chip" data-act="sw-mode" data-m="solo" aria-pressed="'+(SW.mode==='solo')+'">تغيير شيفت موظف واحد</button></div>';
+}
+function soloModal(){
+  const act=S.staff.filter(s=>s.active!==false).sort((x,y)=>x.name.localeCompare(y.name,'ar'));
+  const sel=act.map(s=>'<option value="'+esc(s.id)+'"'+(s.id===SW.a?' selected':'')+'>'+esc(s.name)+(brName(s.branch)?' ('+esc(brName(s.branch))+')':'')+' - '+esc(swTxt(s,SW.d))+(swapOf(s,SW.d)?' · عليه تغيير':'')+'</option>').join('');
+  const lst=soloList();
+  openModal('<h2>تغيير شيفت</h2>'+swapModeChips()+
+    '<small class="muted">لموظف واحد من غير ما حد يبدّل معاه، زي لما يجي في شيفت تاني النهارده بسبب ظرف.</small>'+
+    '<label class="f">الموظف<select id="so-a" class="inp"><option value="">اختار موظف</option>'+sel+'</select></label>'+
+    '<div class="line"><label class="f">من يوم<input id="sw-d" class="inp" type="date" min="'+S.today+'" value="'+esc(SW.d)+'"></label><label class="f">لحد يوم (اختياري)<input id="so-d2" class="inp" type="date" min="'+esc(SW.d)+'" value="'+esc(SW.d2)+'"></label></div>'+
+    '<label class="f">الشيفت الجديد<select id="so-to" class="inp"><option value="">اختار</option>'+soloTargets().map(o=>'<option value="'+esc(o.v)+'"'+(o.v===SW.to?' selected':'')+'>'+esc(o.t)+'</option>').join('')+'</select></label>'+
+    '<div id="sw-prev">'+soloPreview()+'</div><div class="err" id="sw-err"></div>'+
+    '<div class="actions"><button class="btn pri" data-act="solo-go" id="sw-go">غيّر الشيفت</button><button class="btn" data-act="close">قفل</button></div>'+
+    '<small>التغيير للأيام المحددة بس (أقصى 14 يوم). جدول الموظف الأساسي مش بيتغيّر.</small>'+
+    (lst.length?'<h3>تغييرات جاية</h3><div class="list">'+lst.map(p=>'<div class="item"><div class="who" style="flex:1 1 160px"><div><b>'+esc(p.n)+'</b><br><small>'+esc(fmtDate(p.k))+' · '+(p.w.off?'إجازة':esc((shiftAt(p.w.shift,p.k)||{name:'؟'}).name))+'</small></div></div>'+
+      '<button class="btn sm bad" data-act="solo-cancel" data-d="'+p.k+'" data-a="'+esc(p.id)+'">إلغاء</button></div>').join('')+'</div>':''));
+  const up=()=>{$('#sw-prev').innerHTML=soloPreview()};
+  $('#so-a').onchange=e=>{SW.a=e.target.value;up()};
+  $('#so-to').onchange=e=>{SW.to=e.target.value;up()};
+  $('#so-d2').onchange=e=>{SW.d2=e.target.value;up()};
+  $('#sw-d').onchange=e=>{if(e.target.value&&e.target.value>=S.today){SW.d=e.target.value;if(SW.d2&&SW.d2<SW.d)SW.d2='';soloModal()}};
+}
+async function soloGo(){
+  const A=S.staff.find(x=>x.id===SW.a),err=$('#sw-err');
+  if(!A){err.textContent='اختار الموظف';return}
+  if(!SW.d||SW.d<S.today){err.textContent='اختار تاريخ من النهارده';return}
+  if(!SW.to){err.textContent='اختار الشيفت الجديد';return}
+  if(SW.d2&&SW.d2<SW.d){err.textContent='تاريخ النهاية قبل البداية';return}
+  const off=SW.to==='off',days=soloDays().filter(k=>!(shiftIdOn(A,k)===(off?null:SW.to)&&isOffOn(A,k)===off));
+  if(!days.length){err.textContent='ده نفس جدول الموظف في الأيام دي';return}
+  if(days.some(k=>swapOf(A,k))){err.textContent='الموظف عليه تبديل أو تغيير في يوم من دول. الغيه الأول';return}
+  const swaps={},was={};days.forEach(k=>{was[k]=swTxt(A,k);swaps[k]={shift:off?null:SW.to,off,solo:true}});
+  const b=S.db.batch();b.set(S.db.doc('staff/'+A.id),{swaps},{merge:true});
+  days.forEach(k=>reconDay(b,A.id,k,off?null:SW.to));
+  $('#sw-go').disabled=true;
+  if(await wr(()=>b.commit())){
+    const to=off?'إجازة':(shiftAt(SW.to,days[0])?shiftAt(SW.to,days[0]).name+' '+fmtHM(shiftAt(SW.to,days[0]).start):'');
+    push('🔄 تغيير شيفت '+A.name+'\n'+(days.length>1?fmtDate(days[0])+' → '+fmtDate(days[days.length-1]):fmtDate(days[0]))+': '+was[days[0]]+' ← '+to,'swap');
+    toast('اتغيّر شيفت '+A.name);SW.a=SW.to=SW.d2='';closeModal();adminBody();
+  }else $('#sw-go').disabled=false;
+}
+async function soloCancel(k,id){
+  const del=firebase.firestore.FieldValue.delete(),b=S.db.batch(),s=S.staff.find(x=>x.id===id);
+  b.set(S.db.doc('staff/'+id),{swaps:{[k]:del}},{merge:true});
+  if(s)reconDay(b,id,k,s.shift||null);
+  if(await wr(()=>b.commit())){toast('اتلغى التغيير');soloModal();adminBody()}
 }
 /* بعد تبديل الشيفت أو إلغائه: سجلات الحضور الموجودة لنفس اليوم لازم تتحسب على الشيفت الجديد، وإلا يفضل التأخير محسوب على القديم */
 function reconDay(b,id,k,shiftId){
@@ -1088,6 +1153,9 @@ document.addEventListener('click',async e=>{
     case 'd-today':S.adm.date=S.today;adminBody();break;
     case 'rec-new':recModal(null,t.dataset.staff);break;
     case 'swap-open':swapModal();break;
+    case 'sw-mode':SW.mode=t.dataset.m;swapModal(true);break;
+    case 'solo-go':await soloGo();break;
+    case 'solo-cancel':await soloCancel(t.dataset.d,t.dataset.a);break;
     case 'swap-go':await swapGo();break;
     case 'swap-cancel':await swapCancel(t.dataset.d,t.dataset.a,t.dataset.b);break;
     case 'ff-go':await fixForgotGo(t.dataset.id,t.dataset.m);break;
