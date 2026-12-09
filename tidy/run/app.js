@@ -931,6 +931,11 @@ function swapPreview(){
   if(A.id===B.id)return '<span class="pill bad">اختار موظفين مختلفين</span>';
   return '<div class="sec" style="padding:12px"><div><b>'+esc(A.name)+'</b>: '+esc(swTxt(A,SW.d))+' ← <b>'+esc(swTxt(B,SW.d))+'</b></div><div><b>'+esc(B.name)+'</b>: '+esc(swTxt(B,SW.d))+' ← <b>'+esc(swTxt(A,SW.d))+'</b></div></div>';
 }
+/* بعد تبديل الشيفت أو إلغائه: سجلات الحضور الموجودة لنفس اليوم لازم تتحسب على الشيفت الجديد، وإلا يفضل التأخير محسوب على القديم */
+function reconDay(b,id,k,shiftId){
+  const sh=shiftAt(shiftId,k),start=sh?sh.start:null;
+  recordsFor(k).filter(r=>r.staffId===id&&r.id).forEach(r=>b.update(S.db.doc('attendance/'+r.id),{shiftId:shiftId||null,shiftStart:start,lateMin:lateOf(r.inAt,start,S.cfg.grace||0)}));
+}
 async function swapGo(){
   const A=S.staff.find(x=>x.id===SW.a),B=S.staff.find(x=>x.id===SW.b),k=SW.d,err=$('#sw-err');
   if(!A||!B||A.id===B.id){err.textContent='اختار موظفين مختلفين';return}
@@ -940,6 +945,7 @@ async function swapGo(){
   const b=S.db.batch();
   b.set(S.db.doc('staff/'+A.id),{swaps:{[k]:{shift:eb.shift,off:eb.off,with:B.name,withId:B.id}}},{merge:true});
   b.set(S.db.doc('staff/'+B.id),{swaps:{[k]:{shift:ea.shift,off:ea.off,with:A.name,withId:A.id}}},{merge:true});
+  reconDay(b,A.id,k,eb.shift);reconDay(b,B.id,k,ea.shift);
   $('#sw-go').disabled=true;
   if(await wr(()=>b.commit())){
     push('🔄 تبديل شيفت '+fmtDate(k)+'\n'+A.name+': '+ta+' ← '+tb+'\n'+B.name+': '+tb+' ← '+ta,'swap');
@@ -949,6 +955,7 @@ async function swapGo(){
 async function swapCancel(k,aid,bid){
   const del=firebase.firestore.FieldValue.delete(),b=S.db.batch();
   [aid,bid].forEach(id=>b.set(S.db.doc('staff/'+id),{swaps:{[k]:del}},{merge:true}));
+  [aid,bid].forEach(id=>{const s=S.staff.find(x=>x.id===id);if(s)reconDay(b,id,k,s.shift||null)});
   if(await wr(()=>b.commit())){toast('اتلغى التبديل');swapModal(true);adminBody()}
 }
 
