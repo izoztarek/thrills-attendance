@@ -968,3 +968,23 @@ a.btn.pri,a.btn.pri:visited{color:var(--accent-ink,inherit)}
 .content{padding-bottom:calc(48px + var(--tbpad,0px))}
 @media (max-width:899px){.content{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px) + var(--tbpad,0px))}}
 body.adm{margin:0}
+
+/* تقرير الحضور */
+.rep-kpi{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.rep-kpi .stat b small{font-size:.55em;font-weight:600}
+.insights{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:4px}
+.rep-tbl td,.rep-tbl th{white-space:nowrap}
+.rep-tbl thead th{position:sticky;top:0;background:var(--surface)}
+.rep-head{display:none}
+@media print{
+  body{background:#fff!important;padding:0!important}
+  .side,.ph,.subtabs,.chips,.ctrl,.rep-act,#tidybar,#tidylock,.foot,.toast,small.muted+.actions{display:none!important}
+  .shell{display:block!important}.content{padding:0!important;max-width:none!important}
+  .rep-head{display:flex!important;flex-direction:column;gap:2px;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #000}
+  .rep-head b{font-size:1.3rem}
+  .scroll{overflow:visible!important}
+  .rep-tbl{font-size:10px;width:100%}.rep-tbl td,.rep-tbl th{padding:4px 6px;border:1px solid #999}
+  .sec,.stat,.pill{box-shadow:none!important;break-inside:avoid}
+  .rep-tbl thead th{position:static}
+  @page{size:A4 landscape;margin:12mm}
+}
