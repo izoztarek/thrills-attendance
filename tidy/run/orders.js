@@ -288,7 +288,7 @@ function tabOset(){
   return '<h2 style="font-size:1.3rem">الأقسام والمصنع</h2>'+
     '<section class="sec"><h3>أقسام الطلبات</h3><div class="muted" style="font-size:.9rem">كل قسم فيه الأصناف اللي الفرع بيطلبها (آيس كريم، خامات المحل...). لكل صنف تقدر تكتب "الخيارات" اللي بتظهر للي بيطلب، مثلاً الآيس كريم: كبير، ميني. أكياس الزبالة: مطبخ، صالة. سيبها فاضية لو الصنف كميته واحدة. والفرع دايمًا يقدر يكتب "أخرى" لأي حاجة مش في القايمة.</div>'+
     d.cats.map((c,ci)=>'<div class="sec ocat"><div class="line"><label class="f">اسم القسم<input class="inp" data-oc="'+ci+'" value="'+esc(c.name)+'" placeholder="مثلاً: آيس كريم"></label><button class="btn sm bad" data-oa="cdel" data-ci="'+ci+'">حذف القسم</button></div>'+
-      c.items.map((f,i)=>'<div class="line"><label class="f">اسم الصنف<input class="inp" data-oi="'+ci+'" data-ii="'+i+'" value="'+esc(f.name)+'" placeholder="مثلاً: أكياس زبالة"></label><label class="f">الخيارات (اختياري)<input class="inp" data-oo="'+ci+'" data-ii="'+i+'" value="'+esc(f.opts||'')+'" placeholder="مثلاً: مطبخ، صالة"></label><button class="btn sm bad" data-oa="fdel" data-ci="'+ci+'" data-i="'+i+'" aria-label="حذف">حذف</button></div>').join('')+
+      c.items.map((f,i)=>'<div class="line"><label class="f">اسم الصنف<input class="inp" data-oi="'+ci+'" data-ii="'+i+'" value="'+esc(f.name)+'" placeholder="مثلاً: أكياس زبالة"></label><label class="f">الخيارات (اختياري)<input class="inp" data-oo="'+ci+'" data-ii="'+i+'" value="'+esc(f.opts||'')+'" placeholder="مثلاً: مطبخ، صالة"></label><button class="btn sm" data-oa="fdup" data-ci="'+ci+'" data-i="'+i+'" title="صنف جديد بنفس الخيارات">نسخ</button><button class="btn sm bad" data-oa="fdel" data-ci="'+ci+'" data-i="'+i+'" aria-label="حذف">حذف</button></div>').join('')+
       '<div class="actions"><button class="btn" data-oa="fadd" data-ci="'+ci+'">+ صنف</button></div></div>').join('')+
     '<div class="actions"><button class="btn pri" data-oa="cadd">+ قسم جديد</button>'+(d.cats.length?'':'<button class="btn" data-oa="fdef">حمّل أقسام مقترحة</button>')+'</div></section>'+
     '<section class="sec"><h3>قفل شاشة المصنع (اختياري)</h3><label class="f">رقم سري من 4 أرقام<input id="f-newpin" class="inp num" inputmode="numeric" maxlength="4" autocomplete="off" value="'+esc(d.pin)+'" placeholder="'+(O.cfg&&O.cfg.pinHash?'فيه رقم محفوظ. اكتب جديد لو عايز تغيّره':'سيبه فاضي لو مش عايز قفل')+'"></label>'+
@@ -349,6 +349,9 @@ document.addEventListener('click',async e=>{
       if(await T().hashPin('factory',v)===h){try{localStorage.setItem('tidyrun.fpin',h)}catch(x){}render()}else $('#f-err').textContent='الرقم غلط';
     }break;
     case 'fadd':O.draft.cats[Number(el.dataset.ci)].items.push({id:T().uid('f'),name:'',opts:''});T().adminBody();break;
+    case 'fdup':{const ci=Number(el.dataset.ci),i=Number(el.dataset.i),it=O.draft.cats[ci].items;
+      it.splice(i+1,0,{id:T().uid('f'),name:'',opts:it[i].opts||''});T().adminBody();
+      setTimeout(()=>{const n=document.querySelector('[data-oi="'+ci+'"][data-ii="'+(i+1)+'"]');if(n){n.focus();n.scrollIntoView({block:'center'})}},50)}break;
     case 'fdel':O.draft.cats[Number(el.dataset.ci)].items.splice(Number(el.dataset.i),1);T().adminBody();break;
     case 'cadd':O.draft.cats.push({id:T().uid('c'),name:'',items:[{id:T().uid('f'),name:'',opts:''}]});T().adminBody();break;
     case 'cdel':{const c=O.draft.cats[Number(el.dataset.ci)];if(c.items.length&&O.sure!=='cdel'+el.dataset.ci){O.sure='cdel'+el.dataset.ci;el.textContent='دوس تاني لحذف القسم بأصنافه';break}O.sure=null;O.draft.cats.splice(Number(el.dataset.ci),1);T().adminBody()}break;
