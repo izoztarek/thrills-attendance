@@ -647,10 +647,23 @@ function dayStatus(st,rs,k){
   if(k===S.today&&!shiftPassed(st))return 'wait';
   return 'absent';
 }
-async function fixForgot(r){
-  const outAt=shiftEndOf(r)||(r.inAt+hoursOf(r)*3600e3);
-  if(!(await wr(()=>S.db.doc('attendance/'+r.id).update({outAt,manual:true,fixed:true}))))return;
-  auditLog('fix-forgot',r,snap(r),{inAt:r.inAt,outAt});S.dayCache={};adminBody();toast('اتقفل عند '+fmtT(outAt));
+/* موظف نسي الانصراف: المدير يختار يقفلها وبس، ولا يقفلها ويحسبها عليه "نسيان انصراف" (بتظهر في التقارير) */
+function fixForgot(r){
+  const outDef=shiftEndOf(r)||(r.inAt+hoursOf(r)*3600e3);
+  openModal('<h2>'+esc(r.name)+' نسي الانصراف</h2><p class="muted">حضر '+esc(fmtDate(r.date))+' الساعة '+fmtT(r.inAt)+' ومفيش انصراف متسجّل.</p>'+
+    '<label class="f">وقت الانصراف<input id="ff-t" class="inp" type="time" value="'+hm(outDef)+'"><small>الافتراضي نهاية شيفته. عدّله لو تعرف وقت خروجه الفعلي.</small></label>'+
+    '<div class="err" id="ff-err"></div>'+
+    '<div class="actions" style="flex-direction:column;align-items:stretch"><button class="btn pri" data-act="ff-go" data-id="'+esc(r.id)+'" data-m="plain">اقفلها بس</button>'+
+    '<button class="btn" data-act="ff-go" data-id="'+esc(r.id)+'" data-m="forgot">اقفلها واحسبها عليه نسيان انصراف</button>'+
+    '<button class="btn" data-act="close">إلغاء</button></div><small class="muted">"نسيان انصراف" بيتسجل على الموظف وبيظهر في التقارير وفي سجلّه.</small>');
+}
+async function fixForgotGo(id,mode){
+  const r=(S.att.concat(recordsFor(S.adm.date))).find(x=>x.id===id);if(!r)return;
+  const ti=($('#ff-t')||{}).value;if(!ti){$('#ff-err').textContent='اكتب وقت الانصراف';return}
+  let outAt=atTime(r.date,ti);while(outAt<=r.inAt)outAt+=864e5;
+  const upd={outAt,manual:true,fixed:true};if(mode==='forgot')upd.forgotOut=true;
+  if(!(await wr(()=>S.db.doc('attendance/'+r.id).update(upd))))return;
+  auditLog('fix-forgot',r,snap(r),{inAt:r.inAt,outAt,forgotOut:mode==='forgot'});S.dayCache={};closeModal();adminBody();toast(mode==='forgot'?'اتقفل واتحسب نسيان انصراف':'اتقفل عند '+fmtT(outAt));
 }
 const forgotList=()=>S.att.filter(r=>!r.outAt&&Date.now()-r.inAt>=OPEN_MAX).sort((a,b)=>b.inAt-a.inAt);
 function dayRows(k,branch){
@@ -698,7 +711,7 @@ function tabToday(){
       const st=x.st,rr=x.rs[0],sh=(rr&&shiftAt(rr.shiftId,k))||shiftOn(st,k),swNote=rr&&rr.shiftId&&rr.shiftId!==shiftIdOn(st,k)?'بدّل الشيفت':'';
       return '<article class="item"><div class="who"><span class="av">'+esc(Array.from(st.name)[0]||'؟')+'</span><div><b>'+esc(st.name)+'</b><small>'+
         esc([brName(st.branch),sh?sh.name+' '+fmtHM(sh.start):'',swapOf(st,k)?'تبديل مع '+swapOf(st,k).with:'',swNote].filter(Boolean).join(' · '))+'</small></div></div><div class="st">'+pill(x)+'</div><div class="tm">'+
-        (x.rs.length?x.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):(Date.now()-r.inAt>=OPEN_MAX?'<span class="pill bad">نسي الانصراف</span> <button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفله عند نهاية الشيفت</button>':'لسه'))+'</span>'+
+        (x.rs.length?x.rs.map(r=>'<div><span>'+fmtT(r.inAt)+' ← '+(r.outAt?fmtT(r.outAt):(Date.now()-r.inAt>=OPEN_MAX?'<span class="pill bad">نسي الانصراف</span> <button class="btn sm" data-act="rec-fix" data-id="'+esc(r.id)+'">اقفله</button>':'لسه'))+'</span>'+(r.forgotOut?'<span class="pill warn">نسي الانصراف</span>':'')+
           (r.outAt?'<small>'+fmtDur((r.outAt-r.inAt)/60000)+'</small>':'')+(r.lateMin>0?'<span class="pill warn">متأخر '+fmtDur(r.lateMin)+'</span>':'')+
           (r.manual?'<small>(يدوي)</small>':'')+clockFlag(r)+'<button class="btn sm" data-act="rec-edit" data-id="'+esc(r.id)+'">تعديل</button></div>').join(''):
           (st.orphan?'':'<div><button class="btn sm" data-act="rec-new" data-staff="'+esc(st.id)+'">سجّل يدوي</button></div>'))+'</div></article>';
@@ -768,7 +781,7 @@ function calc(st,recs,from,to){
   while(k<=to&&guard++<400){
     const rs=mine.filter(r=>r.date===k).sort((a,b)=>a.inAt-b.inAt);let status;
     if(rs.length){status='present';o.present++;
-      rs.forEach(r=>{if(r.outAt)o.mins+=(r.outAt-r.inAt)/60000;else if(Date.now()-r.inAt>=OPEN_MAX)o.forgot++});
+      rs.forEach(r=>{if(r.outAt)o.mins+=(r.outAt-r.inAt)/60000;if(r.forgotOut||(!r.outAt&&Date.now()-r.inAt>=OPEN_MAX))o.forgot++});
       if(rs[0].lateMin>0){o.lateN++;o.lateM+=rs[0].lateMin}}
     else if(k>S.today)status='future';
     else if(k<created)status='before';
@@ -1077,6 +1090,7 @@ document.addEventListener('click',async e=>{
     case 'swap-open':swapModal();break;
     case 'swap-go':await swapGo();break;
     case 'swap-cancel':await swapCancel(t.dataset.d,t.dataset.a,t.dataset.b);break;
+    case 'ff-go':await fixForgotGo(t.dataset.id,t.dataset.m);break;
     case 'rec-fix':{const r=(S.att.concat(recordsFor(S.adm.date))).find(x=>x.id===t.dataset.id);if(r)await fixForgot(r)}break;
     case 'rec-edit':{const r=recordsFor(S.adm.date).find(x=>x.id===t.dataset.id);if(r)recModal(r)}break;
     case 'preset':{const p=preset(t.dataset.p);S.rep.from=p[0];S.rep.to=p[1];runReport()}break;

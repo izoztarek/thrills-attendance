@@ -83,7 +83,7 @@ function recDraw(){
       if(rs.length){
         present++;
         rs.forEach(r=>{if(r.lateMin>0){late++;lateMin+=r.lateMin}if(r.early)early++;
-          if(r.outAt)mins+=Math.max(0,(r.outAt-r.inAt)/60000);else if(Date.now()-r.inAt>=t.OPEN_MAX)forgot++});
+          if(r.outAt)mins+=Math.max(0,(r.outAt-r.inAt)/60000);if(r.forgotOut||(!r.outAt&&Date.now()-r.inAt>=t.OPEN_MAX))forgot++});
         days.push({k,rs});
       }else if(k>=start&&t.dayStatus(st,rs,k)==='absent'){absent++;days.push({k,rs:[],absent:true})}
     }
