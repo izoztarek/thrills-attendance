@@ -946,3 +946,20 @@ input[type=checkbox]{accent-color:var(--ink)}
 .exban>span:nth-child(2){display:flex;flex-direction:column;min-width:0;flex:1}
 .exban small{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .exban .exic{font-size:1.4rem}.exban .exgo{font-weight:700;font-size:.9rem;white-space:nowrap}
+
+/* Tidy: فوتر القايمة الجانبية (حسابي / اللغة / خروج) */
+.side-foot{display:none}
+@media (min-width:900px){
+  .side{height:100vh;height:100dvh;align-self:start}
+  .side-foot{display:flex;flex-direction:column;gap:4px;padding-top:12px;border-top:1.5px solid var(--line)}
+  .side-foot .nv{display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:44px;padding:0 14px;border-radius:14px;color:var(--muted);font:inherit;font-size:.95rem;font-weight:600;text-decoration:none;background:transparent;border:0;cursor:pointer}
+  .side-foot .nv:hover{background:color-mix(in srgb,var(--ink,#222) 7%,transparent);color:var(--ink,inherit)}
+  .side-foot .nv:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .side-foot .nv.tidy-acct{color:var(--ink,inherit)}
+  .side-foot .nv.out{color:var(--bad,#b3261e)}
+  .side-foot .nv.out:hover{background:color-mix(in srgb,var(--bad,#b3261e) 10%,transparent)}
+  .side-foot .nv svg{flex:none}
+  .side>.nv.out{display:none}
+}
+a.btn,a.btn:visited{text-decoration:none;color:inherit}
+a.btn.pri,a.btn.pri:visited{color:var(--accent-ink,inherit)}

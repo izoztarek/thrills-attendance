@@ -8,7 +8,7 @@ try{if(tid)localStorage.setItem('tidy.tid',tid);else tid=localStorage.getItem('t
 if(!tid||!/^[A-Za-z0-9]{10,40}$/.test(tid)){location.replace('../app/');window.TIDY=null;return}
 var PLANS={Starter:{att:1,pay:1,exp:1,inv:0,po:0,acc:0,cmp:0},Pro:{att:1,pay:1,exp:1,inv:1,po:1,acc:0,cmp:0},Business:{att:1,pay:1,exp:1,inv:1,po:1,acc:1,cmp:1}};
 var TABMOD={today:'att',report:'att',staff:'att',ledger:'att',alerts:'att',orders:'po',oset:'po',stock:'inv',count:'inv',expiry:'inv',moves:'inv',ings:'inv',recs:'inv',calc:'inv',po:'po',payroll:'pay',payset:'pay',exps:'exp',pnl:'exp',acc:'acc'};
-var stl=document.createElement('style');stl.textContent='@media (max-width:820px){.tidy-acct{display:none!important}}';document.head.appendChild(stl);
+var stl=document.createElement('style');stl.textContent='@media (max-width:820px){.tidy-acct{display:none!important}}:root{--tb:calc(12px + env(safe-area-inset-bottom,0px))}@media (max-width:899px){:root{--tb:calc(84px + env(safe-area-inset-bottom,0px))}}';document.head.appendChild(stl);
 var TD=window.TIDY={tid:tid,tenant:null,unsub:null,onChange:null};
 function ms(v){return v&&v.toMillis?v.toMillis():(typeof v==='number'?v:0)}
 function tEnd(t){return t.trialEnds?ms(t.trialEnds):ms(t.trialStart)+TRIAL*DAY}
@@ -67,7 +67,7 @@ function bar(){
   if(!txt){if(el)el.remove();document.body.style.paddingBottom='';return}
   if(!el){el=document.createElement('a');el.id='tidybar';el.href='../app/?tab=bill';document.body.appendChild(el)}
   document.body.style.paddingBottom='64px';
-  el.style.cssText='position:fixed;z-index:900;bottom:calc(12px + env(safe-area-inset-bottom,0px));inset-inline-start:12px;padding:8px 14px;border:2.5px solid #1B1416;border-radius:999px;font:600 13px Readex Pro,system-ui,sans-serif;color:#1B1416;text-decoration:none;box-shadow:3px 3px 0 #1B1416;background:'+(warn?'#F9B8B0':'#FFE08A');
+  el.style.cssText='position:fixed;z-index:900;bottom:var(--tb,12px);inset-inline-end:16px;padding:8px 14px;border:2.5px solid #1B1416;border-radius:999px;font:600 13px Readex Pro,system-ui,sans-serif;color:#1B1416;text-decoration:none;box-shadow:3px 3px 0 #1B1416;background:'+(warn?'#F9B8B0':'#FFE08A');
   el.textContent=txt;
 }
 TD.init=function(realDb,fire){
