@@ -59,14 +59,14 @@ function bar(){
     var msg=s.k==='suspended'?'الحساب موقوف. كلّمنا على واتساب.':s.k==='cancelled'?'الاشتراك ملغي.':'انتهت فترتك. جدّد الاشتراك عشان التطبيق يرجع يشتغل.';
     ov.innerHTML='<div style="max-width:380px"><h2 style="margin:0 0 8px">التطبيق مقفول مؤقتًا</h2><p style="margin:0 0 16px">'+msg+'</p><a href="../app/?tab=bill" style="display:inline-block;padding:12px 22px;border:2.5px solid #1B1416;border-radius:14px;background:#FFC93C;color:#1B1416;font-weight:700;text-decoration:none;box-shadow:3px 3px 0 #1B1416">الاشتراك والدفع</a></div>';
   }else if(ov)ov.remove();
-  if(!TD.isOwner||!t){if(el)el.remove();document.body.style.paddingBottom='';return}
+  if(!TD.isOwner||!t){if(el)el.remove();document.documentElement.style.removeProperty('--tbpad');return}
   var txt='',warn=false;
   if(s.k==='trial')txt='تجربة · باقي '+s.left+' يوم';
   else if(s.k==='grace'){txt='انتهى اشتراكك · باقي '+s.left+' يوم سماح';warn=true}
   else if(s.k==='active'&&s.left!=null&&s.left<=5){txt='الاشتراك بينتهي بعد '+s.left+' يوم';warn=true}
-  if(!txt){if(el)el.remove();document.body.style.paddingBottom='';return}
+  if(!txt){if(el)el.remove();document.documentElement.style.removeProperty('--tbpad');return}
   if(!el){el=document.createElement('a');el.id='tidybar';el.href='../app/?tab=bill';document.body.appendChild(el)}
-  document.body.style.paddingBottom='64px';
+  document.documentElement.style.setProperty('--tbpad','64px');
   el.style.cssText='position:fixed;z-index:900;bottom:var(--tb,12px);inset-inline-end:16px;padding:8px 14px;border:2.5px solid #1B1416;border-radius:999px;font:600 13px Readex Pro,system-ui,sans-serif;color:#1B1416;text-decoration:none;box-shadow:3px 3px 0 #1B1416;background:'+(warn?'#F9B8B0':'#FFE08A');
   el.textContent=txt;
 }
