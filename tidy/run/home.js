@@ -37,7 +37,7 @@ function items(){
 function tab(){
   const t=T(),{S,esc,fmtDate}=t;
   const {list,dr}=items(),c=dr.c;
-  const exp=dr.rows.filter(x=>x.status!=='off'&&x.status!=='future').length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
+  const exp=dr.rows.filter(x=>x.status!=='off'&&x.status!=='future'&&!x.st.orphan).length,pr=c.in+c.done,pc=exp?Math.round(pr/exp*100):0;
   const h=new Date().getHours();
   const card=x=>'<article class="item"><div class="who" style="flex:1 1 220px"><div><b>'+x.title+'</b><small>'+x.note+'</small></div></div><div class="st"><span class="pill '+x.lvl+'">'+(x.lvl==='bad'?'مهم':'انتبه')+'</span>'+x.acts+'</div></article>';
   return '<div><small class="muted">'+esc(fmtDate(S.today))+'</small><h2 style="font-size:1.4rem;margin:2px 0 0">'+(h<12?'صباح الخير':'مساء الخير')+'</h2></div>'+

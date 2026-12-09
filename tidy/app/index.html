@@ -213,7 +213,7 @@ function homeView(t,sg){
   h+='<div class="sec"><h2>باقتك: '+esc(t.plan)+'</h2><small class="muted">'+esc(P.lim)+' · '+P.p+' ج/شهر</small><ul class="feat">'+MODS.map(function(m){return '<li class="'+(P.mods[m[0]]?'':'off')+'">'+esc(m[1])+(P.mods[m[0]]?'':' <small>(في باقة أعلى)</small>')+'</li>'}).join('')+'</ul></div>';
   var runUrl=location.origin+location.pathname.replace(/app\/?(index\.html)?$/,'run/')+'?t='+encodeURIComponent(t.id);
   h+='<div class="sec"><h2>تطبيق المحل</h2><small class="muted">الحضور والمرتبات والمخزون لمحلك. اللي في باقتك بس هو اللي بيتفتح.</small>'+
-   '<div class="row2" style="margin-top:12px"><a class="btn dark" href="'+esc(runUrl)+'#manager">لوحة المدير</a><a class="btn" href="'+esc(runUrl)+'">شاشة الموظفين (الكشك)</a></div>'+
+   '<div class="row2" style="margin-top:12px"><a class="btn dark" href="'+esc(runUrl)+'#manager">لوحة المدير</a><a class="btn" href="'+esc(runUrl)+'">شاشة الحضور (للتابلت)</a></div>'+
    '<div class="fld" style="margin-top:12px"><label for="runlink">رابط التابلت في المحل (الموظفين بيبصموا منه)</label><input id="runlink" readonly dir="ltr" value="'+esc(runUrl)+'"></div>'+
    '<div class="row2"><button class="btn s" data-a="copyrun">نسخ الرابط</button></div></div>';
   h+='<div class="sec"><h2>وحدات باقتك</h2><div class="mods">'+MODS.map(function(m){var on=P.mods[m[0]];return '<div class="mod'+(on?'':' lock')+'"><b>'+esc(m[1])+'</b><small class="muted">'+esc(m[2])+'</small><span class="chip" style="align-self:flex-start">'+(on?'مفتوح':'باقة أعلى')+'</span></div>'}).join('')+'</div></div>';
@@ -227,9 +227,9 @@ function guideView(t){
   return '<div class="sec"><h2>ابدأ في 4 خطوات</h2><ol class="steps">'+
    '<li><div><b>افتح لوحة المدير.</b><br><small class="muted">من تاب "الرئيسية" اضغط "لوحة المدير". ده تطبيق محلك الكامل بحدود باقتك.</small></div></li>'+
    '<li><div><b>ضيف موظفينك.</b><br><small class="muted">من لوحة المدير ← الموظفين. كل موظف بياخد كود يسجل بيه حضوره.</small></div></li>'+
-   '<li><div><b>جهّز التابلت أو الموبايل في المحل.</b><br><small class="muted">افتح رابط "شاشة الموظفين" على الجهاز ثم ثبّته كتطبيق (أندرويد: قايمة المتصفح ← تثبيت التطبيق. آيفون: مشاركة ← إضافة للشاشة الرئيسية). الرابط ده مخصص للموظفين ومش بيفتح لوحة المدير.</small></div></li>'+
+   '<li><div><b>جهّز التابلت أو الموبايل في المحل.</b><br><small class="muted">افتح رابط "شاشة الحضور" على الجهاز ثم ثبّته كتطبيق (أندرويد: قايمة المتصفح ← تثبيت التطبيق. آيفون: مشاركة ← إضافة للشاشة الرئيسية). الرابط ده مخصص للموظفين ومش بيفتح لوحة المدير.</small></div></li>'+
    '<li><div><b>تابع من موبايلك.</b><br><small class="muted">ادخل بحساب المالك على نفس الرابط، وفتح "لوحة المدير" في أي وقت.</small></div></li></ol>'+
-   '<div class="row2"><a class="btn" href="'+esc(u)+'#manager">لوحة المدير</a><a class="btn g" href="'+esc(u)+'">شاشة الموظفين</a></div></div>'+
+   '<div class="row2"><a class="btn" href="'+esc(u)+'#manager">لوحة المدير</a><a class="btn g" href="'+esc(u)+'">شاشة الحضور</a></div></div>'+
    '<div class="sec"><h2>نصائح</h2><ul class="feat"><li>استخدم شاحن ثابت للجهاز لو هيفضل شغال طول اليوم.</li><li>غيّر كلمة السر لو شاركت الحساب مع حد.</li><li>الدفع والتجديد من تاب "الاشتراك والدفع".</li></ul></div>';
 }
 function billView(t,sg){
