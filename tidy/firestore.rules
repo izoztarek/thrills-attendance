@@ -12,6 +12,18 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid));
     }
 
+    // مالك المحل (مش أي عضو): بس هو اللي يدير الدعوات والاشتراك
+    function isOwner(tid) {
+      return signedIn() && get(/databases/$(database)/documents/tenants/$(tid)/members/$(request.auth.uid)).data.role == 'owner';
+    }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    // دعوة مدير سارية لإيميل المستخدم الحالي على المحل ده
+    function invitedTo(tid) {
+      return verified() && exists(/databases/$(database)/documents/invites/$(request.auth.token.email))
+        && get(/databases/$(database)/documents/invites/$(request.auth.token.email)).data.tid == tid
+        && get(/databases/$(database)/documents/invites/$(request.auth.token.email)).data.role == 'manager';
+    }
+
     // مالك المنصة: بيتضاف يدويًا من Firebase Console، ومفيش كتابة من أي تطبيق
     match /platformAdmins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
@@ -23,6 +35,7 @@ service cloud.firestore {
     function selfTenant(tid) {
       let d = request.resource.data;
       return signedIn() && request.auth.uid == tid
+        && request.auth.token.email_verified == true
         && d.keys().hasOnly(['name','plan','status','ownerName','ownerEmail','ownerUid','phone','phoneKey','bizType','notes','trialStart','nextBilling','paidTotal','createdAt','self'])
         && d.status == 'trial' && d.self == true
         && d.plan in ['Starter','Pro','Business']
@@ -49,11 +62,18 @@ service cloud.firestore {
       allow update, delete: if isPlatform();
 
       match /members/{uid} {
-        allow read: if isPlatform() || (signedIn() && request.auth.uid == uid);
-        allow create: if isPlatform() || (signedIn() && request.auth.uid == tid && uid == tid
-          && request.resource.data.keys().hasOnly(['role','email','createdAt'])
-          && request.resource.data.role == 'owner' && request.resource.data.createdAt == request.time);
-        allow update, delete: if isPlatform();
+        allow read: if isPlatform() || (signedIn() && request.auth.uid == uid) || isOwner(tid);
+        allow create: if isPlatform()
+          || (verified() && request.auth.uid == tid && uid == tid
+              && request.resource.data.keys().hasOnly(['role','email','createdAt'])
+              && request.resource.data.role == 'owner' && request.resource.data.createdAt == request.time)
+          // مدير بدعوة من المالك: لازم إيميل متأكد ومطابق للدعوة
+          || (invitedTo(tid) && request.auth.uid == uid
+              && request.resource.data.keys().hasOnly(['role','email','createdAt'])
+              && request.resource.data.role == 'manager' && request.resource.data.email == request.auth.token.email
+              && request.resource.data.createdAt == request.time);
+        allow update: if isPlatform();
+        allow delete: if isPlatform() || (isOwner(tid) && uid != request.auth.uid);
       }
       // سجل الدفعات المؤكدة: لمالك المنصة يكتب، والمحل يقرا
       match /payments/{id} {
@@ -282,15 +302,20 @@ service cloud.firestore {
     // أي مستخدم يعرف هو تابع لأنهي محل (التسجيل الذاتي: محل بنفس uid صاحبه، دور owner)
     match /userTenants/{uid} {
       allow read: if isPlatform() || (signedIn() && request.auth.uid == uid);
-      allow create: if isPlatform() || (signedIn() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['tid','role','email'])
-        && request.resource.data.tid == uid && request.resource.data.role == 'owner');
-      allow update, delete: if isPlatform();
+      allow create: if isPlatform()
+        || (verified() && request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['tid','role','email'])
+            && request.resource.data.tid == uid && request.resource.data.role == 'owner')
+        || (invitedTo(request.resource.data.tid) && request.auth.uid == uid
+            && request.resource.data.keys().hasOnly(['tid','role','email'])
+            && request.resource.data.role == 'manager');
+      allow update: if isPlatform();
+      allow delete: if isPlatform() || (signedIn() && resource.data.role == 'manager' && isOwner(resource.data.tid));
     }
 
     // تجربة مجانية واحدة لكل رقم موبايل: المستند بيتنشأ مرة واحدة ومفيش قراءة ولا تعديل (غير لمالك المنصة)
     match /phones/{key} {
-      allow create: if signedIn() && key.matches('^01[0125][0-9]{8}$')
+      allow create: if verified() && key.matches('^01[0125][0-9]{8}$')
         && request.resource.data.keys().hasOnly(['tid','createdAt'])
         && request.resource.data.tid == request.auth.uid && request.resource.data.createdAt == request.time;
       allow read, update, delete: if isPlatform();
@@ -298,7 +323,7 @@ service cloud.firestore {
 
     // طلبات تأكيد الدفع (العميل بيقول حوّلت): المحل ينشئ طلب pending، ومالك المنصة بس يأكد/يرفض
     match /payReqs/{id} {
-      allow create: if signedIn() && isMember(request.resource.data.tid)
+      allow create: if isOwner(request.resource.data.tid)
         && request.resource.data.keys().hasOnly(['tid','plan','amount','months','method','ref','status','createdAt','by'])
         && request.resource.data.status == 'pending'
         && request.resource.data.plan in ['Starter','Pro','Business']
@@ -310,6 +335,20 @@ service cloud.firestore {
         && request.resource.data.by == request.auth.token.email;
       allow read: if isPlatform() || (signedIn() && isMember(resource.data.tid));
       allow update, delete: if isPlatform();
+    }
+
+    // دعوات المديرين: المالك بس ينشئ ويلغي، والمدعو يقرا دعوته (بإيميله المتأكد) ويستهلكها وهو بينضم. حد أقصى 3 على الواجهة
+    match /invites/{email} {
+      allow read: if isPlatform() || (verified() && request.auth.token.email == email) || isOwner(resource.data.tid);
+      allow create: if isOwner(request.resource.data.tid)
+        && email == request.resource.data.email
+        && request.resource.data.keys().hasOnly(['tid','email','role','by','createdAt'])
+        && request.resource.data.role == 'manager' && request.resource.data.by == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && email.matches('^[^/@ ]+@[^/ ]+[.][^/ ]+$')
+        && email != request.auth.token.email;
+      allow update: if false;
+      allow delete: if isPlatform() || isOwner(resource.data.tid) || (verified() && request.auth.token.email == email);
     }
 
     // طلبات موقع Tidy: أي زائر يضيف طلب بشكل محدد بس، ومالك المنصة يقرا ويعدّل ويمسح

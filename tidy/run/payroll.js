@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 const T=()=>window.__T;
-const DEF={divisor:30,grace:30,halfAfter:0,fullAfter:120,lateHalf:0.5,lateFull:1,absentDays:3,leavesMax:3,forgotFree:5,forgotDays:0.5,otRate:1,otMin:15,payDay:5,coverReplace:true};
+const DEF={divisor:30,grace:30,halfAfter:0,fullAfter:120,lateHalf:0.5,lateFull:1,absentDays:1,leavesMax:3,forgotFree:5,forgotDays:0.5,otRate:1,otMin:15,payDay:5,coverReplace:true};
 const P={pay:{},items:[],months:{},cfg:Object.assign({},DEF),month:'',recs:null,recsFor:'',loading:false,uid:null,unsubs:[],ok:{p:false,i:false,m:false,c:false},openId:null,sure:null};
 const AR='٠١٢٣٤٥٦٧٨٩';
 const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/[٠-٩]/g,d=>AR.indexOf(d)).replace(/[٫,]/g,'.'));return isFinite(x)?x:0};
@@ -81,6 +81,9 @@ function compute(st,pay,recs,items,cfg,month,env){
   const base=c100(pre>0&&pre<dim?salary*(dim-pre)/dim:salary);let net=base;lines.forEach(l=>{net+=l.c});
   const sum=ks=>lines.filter(l=>ks.indexOf(l.k)>=0).reduce((a,l)=>a+l.c,0);
   if(salary>0&&net<0)warns.push('الصافي سالب');
+  {const dc=c100(day);if(dc>0){   // سقف خصم الجزاءات: مجموع الخصومات الجزائية في الشهر ما يزيدش عن أجر 5 أيام (قانون العمل 14 لسنة 2025، المادة 140). يوم الغياب نفسه مش جزاء، اللي زيادة عنه هو الجزاء.
+    const pen=lines.reduce((a,l)=>a+(l.k==='late'||l.k==='forgot'||l.k==='penalty'?-l.c:l.k==='absent'?Math.max(0,-l.c-dc):0),0);
+    if(pen>5*dc)warns.push('الخصومات الجزائية '+(Math.round(pen/dc*10)/10)+' يوم، وده أكتر من الحد القانوني (5 أيام أجر في الشهر). راجعها قبل الصرف')}}
   return {id:st.id,name:st.name,branch:st.branch,salary,base,day:c100(day),hour:c100(hour),days,lines,warns,net,
     late:sum(['late']),absent:sum(['absent']),forgot:sum(['forgot']),adv:sum(['advance']),short:sum(['shortage']),pen:sum(['penalty']),
     ot:sum(['ot']),bonus:sum(['bonus']),cover:sum(['cover']),
@@ -268,7 +271,7 @@ function tabSet(){
     '<div class="row2">'+f('divisor','أيام الشهر لحساب قيمة اليوم','المرتب ÷ الرقم ده = قيمة اليوم. ساعة الوردية من الإعدادات.')+f('payDay','يوم صرف المرتب في الشهر','')+'</div>'+
     '<div class="row2">'+f('grace','سماح التأخير للمرتبات (دقيقة)','لحد كده مش بيتحسب تأخير في المرتب. ده منفصل عن "فترة السماح" في إعدادات الحضور (اللي بتحدد ظهور "متأخر" على الشاشة).')+f('halfAfter','التأخير اللي بعده خصم (دقيقة)','بين السماح وهنا بيتسجّل تأخير من غير خصم. سيبه 0 لو الخصم يبدأ بعد السماح على طول.')+f('fullAfter','التأخير اللي بعده يوم كامل (دقيقة)','أكتر من كده يتخصم يوم كامل.')+'</div>'+
     '<div class="row2">'+f('lateHalf','خصم التأخير العادي (يوم)','بعد السماح وقبل الحد الأعلى.')+f('lateFull','خصم التأخير الكبير (يوم)','')+'</div>'+
-    '<div class="row2">'+f('absentDays','خصم الغياب بدون إذن (أيام)','')+f('leavesMax','الإجازات بإذن المسموحة في الشهر','')+'</div>'+
+    '<div class="row2">'+f('absentDays','خصم الغياب بدون إذن (أيام)','اليوم الواحد = أجر اليوم اللي ما اشتغلوش. أي زيادة عليه بتتحسب جزاء، ومجموع الجزاءات في الشهر ما يزيدش قانونًا عن أجر 5 أيام (قانون العمل 14 لسنة 2025). الجزاء محتاج إخطار وتحقيق مكتوب.')+f('leavesMax','الإجازات بإذن المسموحة في الشهر','')+'</div>'+
     '<div class="row2">'+f('forgotFree','نسيان الانصراف: عدد التحذيرات في الشهر','بعدها كل مرة يتخصم.')+f('forgotDays','خصم كل مرة بعد التحذيرات (يوم)','')+'</div>'+
     '<div class="row2">'+f('otRate','معامل الإضافي','1 = الساعة بنفس سعرها العادي. 1.5 = ساعة ونص.')+f('otMin','أقل إضافي يتعرض للاعتماد (دقيقة)','')+'</div>'+
     '<label class="f" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" data-pcb="coverReplace"'+(c.coverReplace?' checked':'')+' style="width:20px;height:20px"> التغطية تخصم من المتأخر بدل خصم التأخير العادي (الافتراضي)</label>'+

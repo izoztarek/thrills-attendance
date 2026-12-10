@@ -83,7 +83,7 @@ var $app=document.getElementById('app');
 var fb=firebase,cfg=window.TIDY_FIREBASE;
 fb.initializeApp(cfg);
 var auth=fb.auth(),db=fb.firestore();
-var S={ready:false,user:null,tenant:null,reqs:[],pays:[],state:{},tab:'home',mode:'login',busy:false,signing:false,msg:'',toast:'',plan:'Pro',noTenant:false};
+var S={ready:false,user:null,tenant:null,reqs:[],pays:[],state:{},tab:'home',mode:'login',busy:false,signing:false,msg:'',toast:'',plan:'Pro',noTenant:false,role:'owner',needVerify:false,members:[],invites:[]};
 var unsub=[];
 
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -114,15 +114,20 @@ function canUse(sg){return sg.k==='trial'||sg.k==='active'}
 /* ---------- تحميل البيانات ---------- */
 function stopAll(){unsub.forEach(function(f){try{f()}catch(e){}});unsub=[]}
 function loadTenant(u){
-  stopAll();S.noTenant=false;
+  stopAll();S.noTenant=false;S.needVerify=false;
   db.doc('userTenants/'+u.uid).get().then(function(s){
-    if(!s.exists){S.noTenant=true;S.ready=true;render();return}
-    var tid=s.data().tid;S.tid=tid;
+    if(!s.exists){resolveNoTenant(u);return}
+    var tid=s.data().tid;S.tid=tid;S.role=s.data().role||'owner';
     unsub.push(db.doc('tenants/'+tid).onSnapshot(function(d){S.tenant=d.exists?Object.assign({id:d.id},d.data()):null;S.ready=true;render()},function(e){S.ready=true;S.msg='مقدرناش نقرا بيانات المحل ('+(e.code||'')+')';render()}));
     unsub.push(db.collection('payReqs').where('tid','==',tid).onSnapshot(function(q){S.reqs=q.docs.map(function(d){return Object.assign({id:d.id},d.data())}).sort(function(a,b){return ms(b.createdAt)-ms(a.createdAt)});render()},function(){}));
+    if(S.role==='owner'){
+      unsub.push(db.collection('tenants/'+tid+'/members').onSnapshot(function(q){S.members=q.docs.map(function(d){return Object.assign({id:d.id},d.data())});if(S.tab==='team')render()},function(){}));
+      unsub.push(db.collection('invites').where('tid','==',tid).onSnapshot(function(q){S.invites=q.docs.map(function(d){return Object.assign({id:d.id},d.data())});if(S.tab==='team')render()},function(){}));
+    }
     unsub.push(db.doc('tenants/'+tid+'/state/onboarding').onSnapshot(function(d){S.state=d.exists?d.data():{};render()},function(){}));
   }).catch(function(e){S.ready=true;S.msg='حصل خطأ في التحميل ('+(e.code||e.message)+')';render()});
 }
+window.addEventListener('focus',function(){if(S.needVerify&&S.user&&!S.busy){S.ready=false;render();loadTenant(S.user)}});
 auth.onAuthStateChanged(function(u){
   S.user=u;
   if(S.signing)return;
@@ -140,11 +145,11 @@ function render(){
   $app.innerHTML=mainView();
 }
 function authView(){
-  var su=S.mode==='signup';
+  var su=S.mode==='signup',jn=S.mode==='join';
   var h='<div class="hero">'+LOGO+''+
-   '<div class="box" style="max-width:none;margin-top:14px"><h1>'+(su?'ابدأ تجربتك المجانية':'أهلاً بيك تاني')+'</h1>'+
-   '<p class="lead">'+(su?'14 يوم كاملة من غير كارت بنك. بتبدأ فورًا بعد التسجيل.':'ادخل بإيميل وكلمة سر محلك.')+'</p>'+
-   '<div class="seg" role="tablist"><button type="button" class="'+(su?'on':'')+'" data-a="mode" data-v="signup">حساب جديد</button><button type="button" class="'+(su?'':'on')+'" data-a="mode" data-v="login">دخول</button></div>'+
+   '<div class="box" style="max-width:none;margin-top:14px"><h1>'+(su?'ابدأ تجربتك المجانية':jn?'انضم كمدير لمحل':'أهلاً بيك تاني')+'</h1>'+
+   '<p class="lead">'+(su?'14 يوم كاملة من غير كارت بنك. بتبدأ بعد تأكيد إيميلك.':jn?'سجّل بنفس الإيميل اللي صاحب المحل بعتله الدعوة عليه، وبعد تأكيده هتدخل المحل.':'ادخل بإيميل وكلمة سر محلك.')+'</p>'+
+   '<div class="seg" role="tablist"><button type="button" class="'+(su?'on':'')+'" data-a="mode" data-v="signup">حساب جديد</button><button type="button" class="'+(su||jn?'':'on')+'" data-a="mode" data-v="login">دخول</button><button type="button" class="'+(jn?'on':'')+'" data-a="mode" data-v="join">انضم كمدير</button></div>'+
    '<form id="af" autocomplete="on" novalidate>';
   if(su){
     h+=fld('اسم المحل *','s_shop','','autocomplete="organization" maxlength="80"')+
@@ -154,15 +159,16 @@ function authView(){
   }
   h+=fld('الإيميل *','a_em','','type="email" dir="ltr" autocomplete="username" required')+
      fld('كلمة السر *'+(su?' (8 حروف على الأقل)':''),'a_pw','','type="password" dir="ltr" autocomplete="'+(su?'new-password':'current-password')+'" required');
-  if(su)h+='<label class="tos"><input type="checkbox" id="s_tos"><span>موافق على <a class="lnk" target="_blank" rel="noopener" href="../../site/terms.html">الشروط والأحكام</a> و<a class="lnk" target="_blank" rel="noopener" href="../../site/privacy.html">سياسة الخصوصية</a></span></label>';
+  if(su||jn)h+='<label class="tos"><input type="checkbox" id="s_tos"><span>موافق على <a class="lnk" target="_blank" rel="noopener" href="../../site/terms.html">الشروط والأحكام</a> و<a class="lnk" target="_blank" rel="noopener" href="../../site/privacy.html">سياسة الخصوصية</a></span></label>';
   h+='<div class="err" id="aerr" role="alert">'+esc(S.msg)+'</div>'+
-     '<button class="btn dark" style="width:100%" type="submit"'+(S.busy?' disabled':'')+'>'+(su?'ابدأ التجربة':'دخول')+'</button>'+
-     (su?'':'<p style="text-align:center;margin:12px 0 0"><button type="button" class="lnk" style="background:none;border:0;cursor:pointer;font:inherit;color:var(--acc-t);font-weight:600" data-a="forgot">نسيت كلمة السر؟</button></p>')+
+     '<button class="btn dark" style="width:100%" type="submit"'+(S.busy?' disabled':'')+'>'+(su?'ابدأ التجربة':jn?'سجّل وانضم':'دخول')+'</button>'+
+     (su||jn?'':'<p style="text-align:center;margin:12px 0 0"><button type="button" class="lnk" style="background:none;border:0;cursor:pointer;font:inherit;color:var(--acc-t);font-weight:600" data-a="forgot">نسيت كلمة السر؟</button></p>')+
      '</form></div></div>';
   return h;
 }
 function fld(l,id,v,ex){return '<div class="fld"><label for="'+id+'">'+l+'</label><input id="'+id+'" value="'+esc(v||'')+'" '+(ex||'')+'></div>'}
 function noTenantView(){
+  if(S.needVerify)return '<div class="center"><div class="box">'+LOGO+'<h1>أكّد إيميلك</h1><p class="lead">بعتنا رابط تأكيد على <b dir="ltr">'+esc(S.user.email)+'</b>. افتح الإيميل (وشوف الـ Spam كمان) واضغط على الرابط، وبعدين ارجع هنا.</p><div class="err" id="aerr" role="alert">'+esc(S.msg)+'</div><div class="row2"><button class="btn dark" data-a="verified">أكّدت الإيميل، كمّل</button><button class="btn" data-a="verify">ابعت الرابط تاني</button></div><div class="row2"><button class="btn" data-a="logout">خروج</button></div></div></div>';
   return '<div class="center"><div class="box">'+LOGO+'<h1>مفيش محل على الحساب ده</h1><p class="lead">الحساب <b dir="ltr">'+esc(S.user.email)+'</b> مش مربوط بمحل. لو سجلت دلوقتي وحصلت مشكلة، كلمنا وهنظبطها.</p>'+(S.msg?'<div class="err">'+esc(S.msg)+'</div>':'')+
    '<div class="row2"><a class="btn g" target="_blank" rel="noopener" href="'+esc(wa('أهلاً، سجلت في Tidy بالإيميل '+S.user.email+' ومفيش محل ظاهر على حسابي.'))+'">كلم الدعم على واتساب</a><button class="btn" data-a="logout">خروج</button></div></div></div>';
 }
@@ -171,14 +177,17 @@ function runBase(t){return location.origin+location.pathname.replace(/app\/?(ind
 function mainView(){
   var t=S.tenant,sg=stage(t),use=canUse(sg);
   if(!S.stay&&use&&!S.redirected){S.redirected=1;location.replace(runBase(t)+'#manager');return '<div class="w"><div class="bar">'+LOGO+'</div></div>'}
+  var own=S.role!=='manager';
+  if(!own&&!(use||sg.k==='grace'))return '<div class="w"><div class="bar">'+LOGO+'<span class="who">'+esc(t.name)+'</span><span class="sp"></span><button class="btn s" data-a="logout">خروج</button></div><div class="ban bad">اشتراك المحل منتهي. كلّم صاحب المحل عشان يجدده.</div></div>';
   var tab=use||sg.k==='grace'?S.tab:'bill';
+  if(!own&&(tab==='bill'||tab==='team'))tab='home';
   var h='<div class="w"><div class="bar">'+LOGO+'<span class="who">'+esc(t.name)+'</span><span class="sp"></span><span class="chip st-'+(sg.k==='locked'||sg.k==='suspended'||sg.k==='cancelled'?'suspended':sg.k==='grace'?'trial':t.status==='active'?'active':'trial')+'">'+esc(statusLabel(sg,t))+'</span><button class="btn s" data-a="logout">خروج</button></div>';
   h+=banner(sg,t);
   var lock=!(use||sg.k==='grace');
-  h+='<div class="tabs">'+tabBtn('home','الرئيسية',lock)+tabBtn('guide','دليل التشغيل',lock)+tabBtn('bill','الاشتراك والدفع')+'</div>';
+  h+='<div class="tabs">'+tabBtn('home','الرئيسية',lock)+tabBtn('guide','دليل التشغيل',lock)+(own?tabBtn('team','المديرين',lock)+tabBtn('bill','الاشتراك والدفع'):'')+'</div>';
   if(S.msg)h+='<div class="ban bad">'+esc(S.msg)+'</div>';
   S.tab=tab;
-  h+=(tab==='home'?homeView(t,sg):tab==='guide'?guideView(t):billView(t,sg));
+  h+=(tab==='home'?homeView(t,sg):tab==='guide'?guideView(t):tab==='team'?teamView(t):billView(t,sg));
   return h+'</div>';
 }
 function statusLabel(sg,t){
@@ -281,25 +290,75 @@ function doSignup(){
   if(!tos||!tos.checked)return setErr('لازم توافق على الشروط والأحكام.');
   if(S.busy)return;
   S.busy=true;S.signing=true;S.plan=plan;setErr('');
-  var uid,TS=fb.firestore.FieldValue.serverTimestamp();
   auth.createUserWithEmailAndPassword(em,pw).then(function(cr){
-    uid=cr.user.uid;
-    var b=db.batch();
-    b.set(db.doc('phones/'+phone),{tid:uid,createdAt:TS});
-    b.set(db.doc('tenants/'+uid),{name:shop,plan:plan,status:'trial',ownerName:name,ownerEmail:em,ownerUid:uid,phone:phone,phoneKey:phone,bizType:biz,notes:'',trialStart:TS,nextBilling:null,paidTotal:0,createdAt:TS,self:true});
-    b.set(db.doc('tenants/'+uid+'/members/'+uid),{role:'owner',email:em,createdAt:TS});
-    b.set(db.doc('userTenants/'+uid),{tid:uid,role:'owner',email:em});
-    return b.commit();
-  }).then(function(){
-    S.busy=false;S.signing=false;S.tab='home';
-    try{auth.currentUser.sendEmailVerification()}catch(e){}
-    S.ready=false;render();loadTenant(auth.currentUser);
-  }).catch(function(e){
-    var c=e&&e.code||'',cu=auth.currentUser;
-    var done=function(){S.busy=false;S.signing=false;S.ready=true;S.user=null;setErr(S.msg);S.msg=''};
-    S.msg=uid&&(c==='permission-denied'||/permission/i.test(e&&e.message||''))?'رقم الموبايل ده استخدم تجربة مجانية قبل كده. كلم الدعم على واتساب '+SUPPORT_SHOW+' ونفعّل لك.':(uid?'حصل خطأ ('+(c||e.message)+'). حاول تاني.':arabicAuthErr(c));
-    if(uid&&cu){cu.delete().catch(function(){return auth.signOut()}).then(done)}else done();
+    try{localStorage.setItem('tidy.pend',JSON.stringify({kind:'owner',shop:shop,name:name,phone:phone,em:em,plan:plan,biz:biz}))}catch(e){}
+    try{cr.user.sendEmailVerification()}catch(e){}
+    S.busy=false;S.signing=false;S.ready=false;render();loadTenant(cr.user);
+  }).catch(function(e){S.busy=false;S.signing=false;S.ready=true;setErr(arabicAuthErr(e&&e.code||''));render()});
+}
+function doJoin(){
+  var em=val('a_em').trim().toLowerCase(),pw=val('a_pw'),tos=document.getElementById('s_tos');
+  if(!/^\S+@\S+\.\S+$/.test(em))return setErr('اكتب إيميل صحيح.');
+  if(pw.length<8)return setErr('كلمة السر لازم 8 حروف على الأقل.');
+  if(!tos||!tos.checked)return setErr('لازم توافق على الشروط والأحكام.');
+  if(S.busy)return;
+  S.busy=true;S.signing=true;setErr('');
+  auth.createUserWithEmailAndPassword(em,pw).then(function(cr){
+    try{localStorage.setItem('tidy.pend',JSON.stringify({kind:'join',em:em}))}catch(e){}
+    try{cr.user.sendEmailVerification()}catch(e){}
+    S.busy=false;S.signing=false;S.ready=false;render();loadTenant(cr.user);
+  }).catch(function(e){S.busy=false;S.signing=false;S.ready=true;setErr(arabicAuthErr(e&&e.code||''));render()});
+}
+function getPend(){try{return JSON.parse(localStorage.getItem('tidy.pend')||'null')}catch(e){return null}}
+function clearPend(){try{localStorage.removeItem('tidy.pend')}catch(e){}}
+function stopNo(msg){S.noTenant=true;S.msg=msg||'';S.ready=true;render();S.msg=''}
+/* حساب مالك/مدير مفيش له محل: لو الإيميل متأكد نكمل تسجيل المحل (مالك) أو نقبل الدعوة (مدير) */
+function resolveNoTenant(u){
+  Promise.resolve().then(function(){return u.reload()}).then(function(){return u.getIdToken(true)}).catch(function(){}).then(function(){
+    if(!u.emailVerified){S.noTenant=true;S.needVerify=true;S.ready=true;render();return}
+    var p=getPend();
+    if(p&&p.kind==='owner'&&p.em===String(u.email).toLowerCase())return finishSignup(u,p);
+    return db.doc('invites/'+String(u.email).toLowerCase()).get().then(function(i){
+      if(i.exists)return acceptInvite(u,i.data());
+      stopNo(p&&p.kind==='join'?'مفيش دعوة على الإيميل ده. اطلب من صاحب المحل يبعتلك دعوة من تاب "المديرين".':'');
+    },function(){stopNo('')});
   });
+}
+function finishSignup(u,p){
+  var TS=fb.firestore.FieldValue.serverTimestamp(),uid=u.uid,b=db.batch();
+  b.set(db.doc('phones/'+p.phone),{tid:uid,createdAt:TS});
+  b.set(db.doc('tenants/'+uid),{name:p.shop,plan:p.plan,status:'trial',ownerName:p.name,ownerEmail:p.em,ownerUid:uid,phone:p.phone,phoneKey:p.phone,bizType:p.biz,notes:'',trialStart:TS,nextBilling:null,paidTotal:0,createdAt:TS,self:true});
+  b.set(db.doc('tenants/'+uid+'/members/'+uid),{role:'owner',email:p.em,createdAt:TS});
+  b.set(db.doc('userTenants/'+uid),{tid:uid,role:'owner',email:p.em});
+  return b.commit().then(function(){clearPend();S.tab='home';loadTenant(u)}).catch(function(e){
+    var c=e&&e.code||'';
+    clearPend();
+    var m=(c==='permission-denied'||/permission/i.test(e&&e.message||''))?'رقم الموبايل ده استخدم تجربة مجانية قبل كده. كلم الدعم على واتساب '+SUPPORT_SHOW+' ونفعّل لك.':'حصل خطأ ('+(c||e.message)+'). حاول تاني.';
+    u.delete().catch(function(){return auth.signOut()}).then(function(){S.user=null;S.ready=true;S.mode='signup';S.msg=m;render();S.msg=''});
+  });
+}
+function acceptInvite(u,inv){
+  var TS=fb.firestore.FieldValue.serverTimestamp(),em=String(u.email).toLowerCase(),b=db.batch();
+  b.set(db.doc('tenants/'+inv.tid+'/members/'+u.uid),{role:'manager',email:em,createdAt:TS});
+  b.set(db.doc('userTenants/'+u.uid),{tid:inv.tid,role:'manager',email:em});
+  b.delete(db.doc('invites/'+em));
+  return b.commit().then(function(){clearPend();loadTenant(u)}).catch(function(e){stopNo('مقدرناش نفعّل الدعوة ('+((e&&e.code)||'')+'). كلم صاحب المحل.')});
+}
+function teamView(t){
+  var me=S.user&&S.user.uid;
+  var mem=S.members.filter(function(m){return m.id!==t.id}).map(function(m){return '<div class="card"><div class="top"><h3 dir="ltr">'+esc(m.email||m.id)+'</h3><span class="chip">مدير</span></div><div class="row2"><button class="btn s" data-a="rmmgr" data-v="'+esc(m.id)+'">شيل</button></div></div>'}).join('');
+  var inv=S.invites.map(function(i){return '<div class="card"><div class="top"><h3 dir="ltr">'+esc(i.email)+'</h3><span class="chip">دعوة مستنية</span></div><div class="row2"><button class="btn s" data-a="rminv" data-v="'+esc(i.id)+'">إلغاء الدعوة</button></div></div>'}).join('');
+  return '<div class="sec"><h2>المديرين</h2><small class="muted">المدير بيشوف لوحة المحل كلها (الحضور والمرتبات والمخزون) بس مش بيشوف الاشتراك والدفع ولا بيقدر يدعو غيره. أنت (المالك) الوحيد اللي بتدير الاشتراك.</small>'+
+    '<form id="tf" novalidate style="margin-top:12px"><div class="fld"><label for="t_em">إيميل المدير الجديد</label><input id="t_em" type="email" dir="ltr" autocomplete="off" placeholder="manager@example.com"></div><div class="err" id="terr" role="alert"></div><button class="btn dark" type="submit">ابعت دعوة</button></form>'+
+    '<ol class="steps" style="margin-top:14px"><li><div><b>اكتب إيميل المدير واضغط "ابعت دعوة".</b></div></li><li><div><b>خلّيه يفتح صفحة Tidy ويختار "انضم كمدير"</b> ويسجّل بنفس الإيميل ده ويأكّده.</div></li><li><div><b>بعدها هيدخل لوحة المحل بحسابه</b>، وتقدر تشيله في أي وقت من هنا.</div></li></ol></div>'+
+    ((mem||inv)?'<div class="sec"><h2>الفريق</h2><div class="list">'+(mem||'')+(inv||'')+'</div></div>':'');
+}
+function doInvite(){
+  var em=val('t_em').trim().toLowerCase(),t=S.tenant;
+  if(!/^[^\/@\s]+@[^\/\s]+\.[^\/\s]+$/.test(em))return setErr('اكتب إيميل صحيح.','terr');
+  if(em===String(S.user.email).toLowerCase())return setErr('ده إيميلك إنت.','terr');
+  if(S.members.filter(function(m){return m.id!==t.id}).length+S.invites.length>=3)return setErr('الحد الأقصى 3 مديرين.','terr');
+  db.doc('invites/'+em).set({tid:t.id,email:em,role:'manager',by:S.user.uid,createdAt:fb.firestore.FieldValue.serverTimestamp()}).then(function(){toast('اتبعتت الدعوة. خلّيه يسجّل من "انضم كمدير".');var e=document.getElementById('t_em');if(e)e.value=''}).catch(function(){setErr('مقدرناش نبعت الدعوة. جرب تاني.','terr')});
 }
 function doForgot(){
   var em=val('a_em').trim().toLowerCase();
@@ -319,7 +378,10 @@ document.addEventListener('click',function(e){
   if(a==='mode'){S.mode=v;S.msg='';render()}
   else if(a==='tab'){S.tab=v;render()}
   else if(a==='copyrun'){var ri=document.getElementById('runlink');if(ri){ri.select();try{navigator.clipboard.writeText(ri.value)}catch(e){document.execCommand&&document.execCommand('copy')}toast('اتنسخ الرابط')}}
-  else if(a==='logout'){auth.signOut()}
+  else if(a==='logout'){clearPend();auth.signOut()}
+  else if(a==='verified'){S.ready=false;render();loadTenant(auth.currentUser)}
+  else if(a==='rmmgr'){var bb=db.batch();bb.delete(db.doc('tenants/'+S.tenant.id+'/members/'+v));bb.delete(db.doc('userTenants/'+v));bb.commit().then(function(){toast('اتشال المدير')}).catch(function(){toast('مقدرناش نشيله، جرب تاني.')})}
+  else if(a==='rminv'){db.doc('invites/'+v).delete().then(function(){toast('اتلغت الدعوة')}).catch(function(){toast('جرب تاني.')})}
   else if(a==='forgot'){doForgot()}
   else if(a==='verify'){auth.currentUser&&auth.currentUser.sendEmailVerification().then(function(){toast('اتبعت رابط التأكيد على إيميلك.')}).catch(function(){toast('حاول بعد شوية.')})}
 });
@@ -331,8 +393,9 @@ document.addEventListener('change',function(e){
 });
 document.addEventListener('submit',function(e){
   e.preventDefault();
-  if(e.target.id==='af'){S.mode==='signup'?doSignup():doLogin()}
+  if(e.target.id==='af'){S.mode==='signup'?doSignup():S.mode==='join'?doJoin():doLogin()}
   else if(e.target.id==='pf'){doPay()}
+  else if(e.target.id==='tf'){doInvite()}
 });
 // الباقة من رابط الموقع ?plan=Pro يفتح التسجيل
 try{var q=new URLSearchParams(location.search),pl=q.get('plan');if(pl&&PLANS[pl])S.plan=pl;if(q.get('signup')==='1'||pl)S.mode='signup';var hh=(location.hash||'').replace('#','');if(!q.get('tab')&&(hh==='bill'||hh==='guide'))q.set('tab',hh);if(q.get('tab')){S.stay=1;if(q.get('tab')==='bill'||q.get('tab')==='guide'||q.get('tab')==='home')S.tab=q.get('tab')}}catch(e){}
